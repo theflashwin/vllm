@@ -1,0 +1,14 @@
+{
+ "trace": "research/traces/live/paired100.jsonl",
+ "gpu": "A100",
+ "configs": [
+  "tier_reuse",
+  "tier_lru"
+ ],
+ "predictor": "tool-nfh2",
+ "time_scale": 0.2,
+ "gpu_blocks": 8000,
+ "cpu_bytes": 11010000000,
+ "max_len": 32768,
+ "block_size": 16
+}
