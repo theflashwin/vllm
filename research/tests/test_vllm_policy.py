@@ -1,5 +1,6 @@
 """ReuseAwareCachePolicy driven through vLLM's real CPUOffloadingManager."""
 
+import json
 import select
 import socket
 
@@ -87,6 +88,36 @@ def test_evicts_session_with_farthest_reuse_not_lru(setup):
     assert set(out.evicted_keys) == set(keys(3, 4))
     for k in keys(1, 2):
         assert manager.lookup(k, ReqContext(req_id="x")) is LookupResult.HIT
+
+
+def test_demo_log_records_lru_choice(monkeypatch, tmp_path):
+    """The demo log must name both picks: ours (b, back in 300 s) and the one
+    LRU would have made (a, oldest, back in 1 s)."""
+    log = tmp_path / "events.jsonl"
+    monkeypatch.setenv("KVPLACE_DEMO_LOG", str(log))
+    manager = CPUOffloadingManager(
+        num_chunks=4,
+        cache_policy="ReuseAwareCachePolicy",
+        cache_policy_module_path="kvplace.vllm_policy",
+        store_threshold=0,
+    )
+    clock = FakeClock()
+    manager._policy._clock = manager._policy._wall = clock
+    run_request(manager, ctx("a0", ReuseHint("a", 0, 1.0, tool="Bash")), keys(1, 2))
+    clock.t = 0.5
+    run_request(manager, ctx("b0", ReuseHint("b", 0, 300.0)), keys(3, 4))
+    run_request(manager, ctx("c0", ReuseHint("c", 0, 10.0)), keys(5, 6))
+    manager._policy._demo.close()
+
+    events = [json.loads(line) for line in log.read_text().splitlines()]
+    hints = [e for e in events if e["ev"] == "hint"]
+    assert (hints[0]["session"], hints[0]["tool"]) == ("a", "Bash")
+    (evict,) = [e for e in events if e["ev"] == "evict"]
+    assert evict["ours"] == [
+        {"session": "b", "idle_s": 0.0, "back_in_s": 300.0, "chunks": 2}
+    ]
+    assert evict["lru"]["session"] == "a"
+    assert evict["lru"]["back_in_s"] == pytest.approx(0.5)
 
 
 def test_final_session_evicted_first(setup):

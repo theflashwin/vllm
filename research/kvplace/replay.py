@@ -123,7 +123,7 @@ def hint_sender(addr: str | None):
 
 
 async def run_session(
-    http, args, model, session, shared, predictor, t0, rows, send_hint=None
+    http, args, model, session, shared, predictor, t0, rows, send_hint=None, log=None
 ):
     await asyncio.sleep(max(0.0, t0 + session.start_s * args.time_scale - time.time()))
     tokens = session_tokens(session, shared)
@@ -180,10 +180,39 @@ async def run_session(
             "hint_final": hint.final if hint else None,
         }
         rows.append(row)
+        if log is not None:
+            log(
+                {
+                    "ev": "turn",
+                    "t": sent,
+                    "session": session.session_id,
+                    "turn": k,
+                    "ttft_s": ttft,
+                    "wait_s": row["gap_before_s"],
+                    "prompt_tokens": lengths[k],
+                    "cached_tokens": row["cached_tokens"],
+                }
+            )
 
         if post:
             # The agent now knows its tool call (or that it is done).
             post_hint = scale_hint(predictor(session, k, gaps), args.time_scale)
+            if post_hint is not None and log is not None:
+                last = k + 1 == len(session.turns)
+                log(
+                    {
+                        "ev": "hint_sent",
+                        "t": time.time(),
+                        "session": session.session_id,
+                        "turn": k,
+                        "tool": turn.tool_name,
+                        "back_in_s": post_hint.expected_reuse_s,
+                        "final": post_hint.final,
+                        "actual_s": None
+                        if last
+                        else turn.tool_duration_s * args.time_scale,
+                    }
+                )
             if post_hint is not None and send_hint is not None:
                 send_hint(post_hint)
                 rows.append(
@@ -253,11 +282,18 @@ async def main_async(args) -> None:
         before = await scrape_metrics(http, args.url)
         rows: list[dict] = []
         send_hint = hint_sender(args.hint_addr)
+        log = None
+        if args.events:
+            events = open(args.events, "a", buffering=1)  # noqa: SIM115
+
+            def log(event: dict) -> None:
+                events.write(json.dumps(event) + "\n")
+
         t0 = time.time()
         tasks = [
             asyncio.create_task(
                 run_session(
-                    http, args, model, s, shared, predictor, t0, rows, send_hint
+                    http, args, model, s, shared, predictor, t0, rows, send_hint, log
                 )
             )
             for s in sessions
@@ -333,6 +369,9 @@ def main() -> None:
     )
     p.add_argument("--deadline-s", type=float, help="stop and save rows after this")
     p.add_argument("--out", required=True, help="output directory")
+    p.add_argument(
+        "--events", help="append a JSON line per turn and hint here (kvplace.demo)"
+    )
     asyncio.run(main_async(p.parse_args()))
 
 
