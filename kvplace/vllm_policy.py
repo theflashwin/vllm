@@ -21,6 +21,7 @@ vLLM's scheduler step; scoring every chunk on each call stalled the scheduler.
 """
 
 import heapq
+import json
 import math
 import os
 import socket
@@ -53,6 +54,9 @@ _UNOWNED_NEWEST = object()
 # Set KVPLACE_LOG_HINTS=1 to log every hint the policy receives (use it to
 # confirm post-response hints reach the policy on a real server).
 _LOG_HINTS = os.environ.get("KVPLACE_LOG_HINTS") == "1"
+# Set KVPLACE_DEMO_LOG=<path> to append a JSON line per hint and per eviction,
+# with the session LRU would have evicted in the same call (see kvplace.demo).
+DEMO_LOG_ENV = "KVPLACE_DEMO_LOG"
 
 
 def _open_hint_socket() -> socket.socket | None:
@@ -92,6 +96,44 @@ class ReuseAwareCachePolicy(LRUCachePolicy):
         self._by_owner: dict[object, list[tuple[float, int, OffloadKey]]] = {}
         self._entries = 0
         self.hints_received = 0
+        demo_path = os.environ.get(DEMO_LOG_ENV)
+        self._demo = (
+            open(demo_path, "a", buffering=1)  # noqa: SIM115
+            if demo_path
+            else None
+        )
+
+    def _demo_write(self, event: dict) -> None:
+        assert self._demo is not None
+        self._demo.write(json.dumps({"t": self._wall(), **event}) + "\n")
+
+    def _demo_hint(self, hint: ReuseHint) -> None:
+        if self._demo is None or (hint.expected_reuse_s is None and not hint.final):
+            return
+        self._demo_write(
+            {
+                "ev": "hint",
+                "session": hint.session_id,
+                "turn": hint.turn,
+                "tool": hint.tool,
+                "back_in_s": hint.expected_reuse_s,
+                "final": hint.final,
+            }
+        )
+
+    def _demo_owner(self, owner: object, now: float) -> dict:
+        if owner is _SHARED:
+            return {"session": "shared"}
+        if owner in (_UNOWNED, _UNOWNED_OLDEST, _UNOWNED_NEWEST):
+            return {"session": "unowned"}
+        out: dict = {"session": owner}
+        if (last := self._last_use.get(owner)) is not None:
+            out["idle_s"] = round(now - last, 2)
+        if owner in self._final:
+            out["final"] = True
+        elif (t := self._deadline.get(owner)) is not None:
+            out["back_in_s"] = round(t - now, 2)
+        return out
 
     def _observe(self, keys: Iterable[OffloadKey], hint: ReuseHint | None) -> None:
         if hint is None:
@@ -137,6 +179,7 @@ class ReuseAwareCachePolicy(LRUCachePolicy):
             self.hints_received += 1
             if _LOG_HINTS:
                 logger.info("kvplace hint %s (udp)", hint)
+            self._demo_hint(hint)
             delay = max(0.0, self._wall() - sent_s)
             self._update_session(hint, self._clock() - delay)
             sid = hint.session_id
@@ -239,6 +282,7 @@ class ReuseAwareCachePolicy(LRUCachePolicy):
             self.hints_received += 1
             if _LOG_HINTS:
                 logger.info("kvplace hint %s (req %s)", hint, req_context.req_id)
+            self._demo_hint(hint)
             # A turn can be reported finished after its datagram arrived; its
             # estimate-free hint must not clear that estimate.
             if self._estimate_turn.get(hint.session_id) != hint.turn:
@@ -276,6 +320,15 @@ class ReuseAwareCachePolicy(LRUCachePolicy):
             return []
         self._drain_hints()
         now = self._clock()
+        # LRU's first victim, before this call changes the ranks. A linear
+        # scan, so only in demo mode.
+        lru_key = None
+        if self._demo is not None:
+            lru_key = min(
+                (k for k in self._evictable if k not in protected),
+                key=self._ranks.__getitem__,
+                default=None,
+            )
         selected: list[tuple[object, tuple[float, int, OffloadKey]]] = []
         selected_keys: set[OffloadKey] = set()
         # Popped entries to push back: protected keys, and second entries of
@@ -333,6 +386,20 @@ class ReuseAwareCachePolicy(LRUCachePolicy):
             self._entries += 1
         if len(selected) < n:
             return None
+
+        if self._demo is not None:
+            chunks: dict[object, int] = {}
+            for _, (_, _, key) in selected:
+                owner = self._owner_of(key)
+                chunks[owner] = chunks.get(owner, 0) + 1
+            ours = [
+                {**self._demo_owner(owner, now), "chunks": c}
+                for owner, c in chunks.items()
+            ]
+            lru = None
+            if lru_key is not None:
+                lru = self._demo_owner(self._owner_of(lru_key), now)
+            self._demo_write({"ev": "evict", "n": n, "ours": ours, "lru": lru})
 
         evicted = []
         for _, (_, _, key) in selected:
