@@ -27,6 +27,7 @@ HEALTH_TIMEOUT_S=${HEALTH_TIMEOUT_S:-600}
 DEADLINE_S=${DEADLINE_S:-}              # stop the replay and save rows after this
 DISK_GB_S=${DISK_GB_S:-}                # emulate a disk this slow (GB/s); unset: real speed
 DISK_SHARED=${DISK_SHARED:-}            # set: reads and writes share the DISK_GB_S device
+DEMO=${DEMO:-}                          # set: log hints, evictions and turns for kvplace.demo
 # UDP port for post-response hints. Unset: hint-only requests through the engine.
 HINT_PORT=${HINT_PORT:-}
 HINT_TRANSPORT=request
@@ -117,6 +118,12 @@ for cfg in $CONFIGS; do
   mkdir -p "$dir"
   rm -rf "$FS_DIR" && mkdir -p "$FS_DIR"
   set_args "$cfg"
+  events=()
+  if [[ -n $DEMO ]]; then
+    rm -f "$dir/policy_events.jsonl" "$dir/client_events.jsonl"
+    export KVPLACE_DEMO_LOG=$PWD/$dir/policy_events.jsonl
+    events=(--events "$dir/client_events.jsonl")
+  fi
   # Serve from the arm's directory: vLLM runs `python -m vllm...` subprocesses,
   # and from the repo root those import the uncompiled vllm/ source tree.
   (cd "$dir" && exec "$VLLM" serve "$MODEL" --port "$PORT" \
@@ -135,7 +142,7 @@ for cfg in $CONFIGS; do
   $PY -m kvplace.replay "$TRACE" --url "http://localhost:$PORT" \
     --predictor "$PREDICTOR" --time-scale "$TIME_SCALE" --out "$dir" \
     --block-size "$BLOCK_SIZE" ${DEADLINE_S:+--deadline-s "$DEADLINE_S"} \
-    ${HINT_PORT:+--hint-addr "127.0.0.1:$HINT_PORT"} \
+    ${HINT_PORT:+--hint-addr "127.0.0.1:$HINT_PORT"} ${events[@]+"${events[@]}"} \
     | tee "$dir/summary.txt"
   if [[ -n $HINT_PORT && $cfg == *reuse && ${KVPLACE_LOG_HINTS:-} == 1 ]]; then
     sent=$(grep -c '^hint_udp,' "$dir/requests.csv" || true)
