@@ -48,7 +48,15 @@ def main(path: str) -> None:
     fig.tight_layout()
     out = Path(__file__).resolve().parent.parent / "paper" / "figures" / "wait_ccdf.pdf"
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, metadata={"CreationDate": None, "ModDate": None})
+    fig.savefig(
+        out,
+        metadata={
+            "CreationDate": None,
+            "ModDate": None,
+            "Creator": None,
+            "Producer": None,
+        },
+    )
     print(f"wrote {out}")
 
 

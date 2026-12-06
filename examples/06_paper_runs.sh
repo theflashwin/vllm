@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Every live run behind the paper's tables, as Slurm jobs (one GPU each).
-# Results land in results/live/<run>_<jobid>/. examples/02_reproduce_results.sh
-# reads the run directories listed in analysis/paper_tables.py, so point
-# L70/L35_RUNS there at the new directories to rebuild the tables from them.
+# Results land in results/live/<trace>_<jobid>/. To rebuild the tables from
+# them, point the run lists at the top of analysis/paper_tables.py (L70,
+# LOAD_CHECK, NFH2, L35_RUNS) at the new directories.
 #
-# Cost: each live70 or long-context job takes about 3.5 hours on an L40S,
-# each live35 job about 1 hour. 15 + 4 + 3 + 36 = 58 jobs in total.
+# Cost: 22 jobs of 3.5 to 4.5 hours (live70, long contexts) and 36 of about
+# 1 hour (live35), roughly 115 GPU-hours on L40S GPUs.
+#
+# The jobs request `--gres=gpu:l40s:1`, and scripts/pace_live.sbatch defaults
+# to PACE's ice-gpu partition. On another cluster set PARTITION (and GRES if
+# the GPU type is named differently).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SB="sbatch --gres=gpu:l40s:1 --mem=64G"
+SB="sbatch --gres=${GRES:-gpu:l40s:1} --mem=64G ${PARTITION:+--partition=$PARTITION}"
 L70=traces/live/live70_ts0.35.jsonl
 ARMS="tier_lru:tool-nfh2 tier_reuse:tool-nfhc tier_reuse:oracle"
 
@@ -35,9 +39,10 @@ done
 # Supporting runs: the load check that chose time scale 2.0 (LRU, 4.2 GB CPU
 # tier, native disk, time scale 1.0 and 2.0), and our policy with the
 # end-aware tool-nfh2 predictor at 12.6 and 21 GB.
-for ts in 1.0 2.0; do
+for ts_deadline in 1.0:8400 2.0:14400; do
   TRACE=$L70 CONFIGS=tier_lru PREDICTOR=tool-nfh2 CPU_BYTES=4194000000 \
-    TIME_SCALE=$ts DEADLINE_S=14400 $SB -t 4:30:00 scripts/pace_live.sbatch
+    TIME_SCALE=${ts_deadline%%:*} DEADLINE_S=${ts_deadline#*:} $SB -t 4:30:00 \
+    scripts/pace_live.sbatch
 done
 for cpu in 12582912000 20971520000; do
   TRACE=$L70 CONFIGS=tier_reuse PREDICTOR=tool-nfh2 CPU_BYTES=$cpu DISK_GB_S=0.25 \

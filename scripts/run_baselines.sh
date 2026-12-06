@@ -26,7 +26,7 @@ TIME_SCALE=${TIME_SCALE:-1.0}
 PREDICTOR=${PREDICTOR:-tool-nfhc}       # hints every config receives (kvplace.predictors)
 CONFIGS=${CONFIGS:-"tier_lru tier_reuse"}
 RUN=${RUN:-$(date +%Y%m%d_%H%M%S)}
-OUT=${OUT:-results/$RUN}
+OUT=${OUT:-results/live/$RUN}
 PY=${PY:-.venv/bin/python}
 VLLM=${VLLM:-.venv/bin/vllm}
 HEALTH_TIMEOUT_S=${HEALTH_TIMEOUT_S:-600}
@@ -95,11 +95,15 @@ wait_healthy() {
 
 # FS_DIR is wiped between configs; refuse anything that doesn't look scratch.
 [[ $FS_DIR == *kvplace* ]] || { echo "FS_DIR must contain 'kvplace'" >&2; exit 1; }
+# A RAM-backed FS_DIR would make disk reads as fast as memory.
+mkdir -p "$FS_DIR"
+case $(stat -f -c %T "$FS_DIR" 2>/dev/null) in
+  tmpfs | ramfs) echo "FS_DIR $FS_DIR is in RAM; set FS_DIR to a local disk" >&2; exit 1 ;;
+esac
 
 mkdir -p "$OUT"
 git rev-parse HEAD > "$OUT/commit.txt" 2>/dev/null || echo unknown > "$OUT/commit.txt"
 cp "$TRACE" "$OUT/trace.jsonl"
-# Same keys as scripts/modal/modal_live.py writes.
 # shellcheck disable=SC2086
 configs_json=$(printf '"%s", ' $CONFIGS)
 cat > "$OUT/args.json" <<EOF

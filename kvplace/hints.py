@@ -3,16 +3,13 @@
 A hint says: "after this request finishes, the same session will need this
 prefix again in about `expected_reuse_s` seconds" (or never, if `final`).
 
-Three transports carry the same payload:
+Two transports carry the same payload:
   * HTTP: `kv_transfer_params["kvplace"] = {...}` — supported by the OpenAI
     server today, so this is what the replay client uses on each turn.
   * UDP: one datagram to the address in `KVPLACE_HINT_ADDR`, which the policy
     binds. Carries an estimate that is only known after the response (the
     tool the agent called) without sending a second request to the engine.
     Client and server must share a host.
-  * Python engine API: a `KvHintsEnvelope` action with
-    `action_type == ACTION_TYPE` (vllm/v1/kv_hints/protocol.py). Not yet
-    exposed over HTTP.
 
 This module must stay importable without vLLM (the simulator uses it).
 """
@@ -23,8 +20,6 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 HINT_KEY = "kvplace"
-ACTION_TYPE = "kvplace.reuse_horizon"
-ACTION_VERSION = "1"
 HINT_ADDR_ENV = "KVPLACE_HINT_ADDR"
 
 
@@ -50,15 +45,6 @@ class ReuseHint:
 
     def to_kv_transfer_params(self) -> dict[str, Any]:
         return {HINT_KEY: asdict(self)}
-
-    def to_kv_hint_action(self) -> dict[str, Any]:
-        """Fields for vllm.v1.kv_hints.KvHintAction."""
-        return {
-            "action_id": f"{self.session_id}:{self.turn}",
-            "action_type": ACTION_TYPE,
-            "action_version": ACTION_VERSION,
-            "payload": asdict(self),
-        }
 
 
 def _from_payload(payload: Any) -> ReuseHint | None:
@@ -139,12 +125,7 @@ def expected_remaining(
 
 
 def parse_hint(req_context: Any) -> ReuseHint | None:
-    """Extract a ReuseHint from a vLLM ReqContext, preferring kv_hints."""
-    envelope = getattr(req_context, "kv_hints", None)
-    if envelope is not None:
-        for action in envelope.actions:
-            if action.action_type == ACTION_TYPE:
-                return _from_payload(action.payload)
+    """Extract a ReuseHint from a vLLM ReqContext's kv_transfer_params."""
     params = getattr(req_context, "kv_transfer_params", None)
     if params:
         return _from_payload(params.get(HINT_KEY))

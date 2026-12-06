@@ -18,7 +18,7 @@
 # license on Hugging Face and run `.venv/bin/hf auth login` once).
 #
 # One-time setup, from the repository root:
-#   uv venv --python 3.12 && uv pip install -r requirements-gpu.txt
+#   uv venv --python 3.12 && uv pip install -r requirements-gpu.txt   # skip uv venv if .venv exists
 #   export HF_HOME=<scratch>/hf    # in your shell profile; home quotas are small
 #
 # Usage, from the repository root (sbatch passes the environment through):

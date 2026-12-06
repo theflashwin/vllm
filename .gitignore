@@ -5,7 +5,10 @@ __pycache__/
 # The raw TraceLab dataset and traces converted from it (see README)
 traces/syfi_coding_trace.jsonl.gz
 traces/tracelab_claude.jsonl
-# New live runs land here; add the ones you keep with `git add -f`
+# The disk tier's files (examples/05_live_demo.sh)
+kvplace_fs/
+# Live runs: the ones in the report are tracked. New runs of the same traces
+# show up as untracked, other new runs are ignored.
 results/live/*/
 !results/live/live35_*/
 !results/live/live70_ts0.35_*/

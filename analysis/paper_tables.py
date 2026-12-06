@@ -177,7 +177,15 @@ S: dict = {}
 
 def savefig(fig, name: str) -> None:
     # No timestamp, so regenerated PDFs are byte-identical to the committed ones.
-    fig.savefig(FIGURES / name, metadata={"CreationDate": None, "ModDate": None})
+    fig.savefig(
+        FIGURES / name,
+        metadata={
+            "CreationDate": None,
+            "ModDate": None,
+            "Creator": None,
+            "Producer": None,
+        },
+    )
 
 
 SETTINGS = [
