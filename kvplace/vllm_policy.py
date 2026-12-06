@@ -1,6 +1,6 @@
 """Reuse-time aware CachePolicy for vLLM's CPU offload tier.
 
-Load out-of-tree (PYTHONPATH must include research/):
+Load out-of-tree (PYTHONPATH must include this repository's root):
 
     "kv_connector_extra_config": {
         "eviction_policy": "ReuseAwareCachePolicy",
@@ -29,6 +29,10 @@ import time
 from collections.abc import Iterable, Sequence
 
 from typing_extensions import override
+from vllm.logger import init_logger
+from vllm.v1.kv_offload.base import OffloadKey, ReqContext
+from vllm.v1.kv_offload.cpu.policies.base import ChunkStatus
+from vllm.v1.kv_offload.cpu.policies.lru import LRUCachePolicy
 
 from kvplace.hints import (
     HINT_ADDR_ENV,
@@ -37,10 +41,6 @@ from kvplace.hints import (
     parse_addr,
     parse_hint,
 )
-from vllm.logger import init_logger
-from vllm.v1.kv_offload.base import OffloadKey, ReqContext
-from vllm.v1.kv_offload.cpu.policies.base import ChunkStatus
-from vllm.v1.kv_offload.cpu.policies.lru import LRUCachePolicy
 
 # Under "vllm" so vLLM's log handler prints it.
 logger = init_logger(f"vllm.{__name__}")

@@ -5,9 +5,9 @@ the policy logs every hint and eviction, with the session LRU would have
 evicted in the same call, and the client logs every turn. `view` merges the two
 logs and prints them at a chosen speed, for screen recording.
 
-    python -m kvplace.demo trace research/traces/live/live70_ts0.35.jsonl \\
-        research/traces/live/demo12.jsonl --sessions 12 --start-scale 0.15
-    python -m kvplace.demo view research/results/live/<run>/tier_reuse --speed 8
+    python -m kvplace.demo trace traces/live/live70_ts0.35.jsonl \\
+        traces/live/demo12.jsonl --sessions 12 --start-scale 0.15
+    python -m kvplace.demo view results/live/<run>/tier_reuse --speed 8
 """
 
 import argparse

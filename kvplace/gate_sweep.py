@@ -66,7 +66,7 @@ def run_one(job: dict) -> dict:
     factor = (len(sessions) / job["rate"]) / span
     for s in sessions:
         s.start_s *= factor
-    cost = CostModel.from_json("costs_scan_a100.json")
+    cost = CostModel.from_json("costs/costs_scan_a100.json")
     gpu_gb = 61
     if job["model"] == "70B":
         cost = llama70(cost)

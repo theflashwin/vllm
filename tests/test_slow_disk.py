@@ -7,8 +7,6 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 import torch
-from kvplace.slow_disk import SerialDevice
-
 from vllm.v1.kv_offload.base import ReqContext, make_offload_key
 from vllm.v1.kv_offload.config import (
     OffloadingCacheConfig,
@@ -18,6 +16,8 @@ from vllm.v1.kv_offload.config import (
 )
 from vllm.v1.kv_offload.tiering.base import TransferJob
 from vllm.v1.kv_offload.tiering.factory import SecondaryTierFactory
+
+from kvplace.slow_disk import SerialDevice
 
 N_BLOCKS = 4
 BLOCK_ELEMENTS = mmap.PAGESIZE  # float32, so 4 pages per block

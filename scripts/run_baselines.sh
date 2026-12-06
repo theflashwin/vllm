@@ -2,9 +2,9 @@
 # Week-1 baselines: start vLLM with each offload config, replay the trace,
 # collect results/<run>/<config>/{requests.csv,metrics_delta.json,server.log}.
 #
-# Usage (from the vllm repo root, on the GPU box):
-#   TRACE=traces/syn.jsonl FS_DIR=/mnt/nvme/kvplace research/scripts/run_baselines.sh
-#   CONFIGS="cpu_lru tier_lru" research/scripts/run_baselines.sh   # subset
+# Usage (from the repository root, on the GPU box):
+#   TRACE=traces/syn.jsonl FS_DIR=/mnt/nvme/kvplace scripts/run_baselines.sh
+#   CONFIGS="cpu_lru tier_lru" scripts/run_baselines.sh   # subset
 set -euo pipefail
 
 MODEL=${MODEL:-Qwen/Qwen2.5-7B-Instruct}
@@ -20,7 +20,7 @@ TIME_SCALE=${TIME_SCALE:-1.0}
 PREDICTOR=${PREDICTOR:-tool}            # same hint-only traffic for all configs
 CONFIGS=${CONFIGS:-"gpu_only cpu_lru cpu_arc tier_lru tier_arc"}
 RUN=${RUN:-$(date +%Y%m%d_%H%M%S)}
-OUT=${OUT:-research/results/$RUN}
+OUT=${OUT:-results/$RUN}
 PY=${PY:-.venv/bin/python}
 VLLM=${VLLM:-.venv/bin/vllm}
 HEALTH_TIMEOUT_S=${HEALTH_TIMEOUT_S:-600}
@@ -36,7 +36,7 @@ if [[ -n $HINT_PORT ]]; then
   export KVPLACE_HINT_ADDR=127.0.0.1:$HINT_PORT
 fi
 
-export PYTHONPATH="$PWD/research${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 
 kv_config() {
   local policy=$1 tiers=$2
@@ -125,7 +125,7 @@ for cfg in $CONFIGS; do
     events=(--events "$dir/client_events.jsonl")
   fi
   # Serve from the arm's directory: vLLM runs `python -m vllm...` subprocesses,
-  # and from the repo root those import the uncompiled vllm/ source tree.
+  # and the arm's directory keeps their working files with its results.
   (cd "$dir" && exec "$VLLM" serve "$MODEL" --port "$PORT" \
     --block-size "$BLOCK_SIZE" --max-model-len "$MAX_LEN" \
     --num-gpu-blocks-override "$GPU_BLOCKS" \

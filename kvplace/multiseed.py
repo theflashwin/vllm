@@ -27,7 +27,7 @@ SETTINGS = {
         8000,
         48000,
         None,
-        "costs_l4.json",
+        "costs/costs_l4.json",
         ("tool-nfh", "tool"),
     ),
     "small_cpu_7gbps": (
@@ -60,7 +60,7 @@ SETTINGS = {
         22000,
         24000,
         0.93,
-        "costs_a100_assumed.json",
+        "costs/costs_a100_assumed.json",
         ("tool-nfh",),
     ),
     "a100_3gbps": (
@@ -68,7 +68,7 @@ SETTINGS = {
         22000,
         24000,
         3.0,
-        "costs_a100_assumed.json",
+        "costs/costs_a100_assumed.json",
         ("tool-nfh",),
     ),
     "a100_large_cpu": (
@@ -76,7 +76,7 @@ SETTINGS = {
         22000,
         72000,
         0.93,
-        "costs_a100_assumed.json",
+        "costs/costs_a100_assumed.json",
         ("tool-nfh",),
     ),
 }

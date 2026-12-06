@@ -1,3 +1,13 @@
-results/
-costs.json
-traces/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# The raw TraceLab dataset and traces converted from it (see README)
+traces/syfi_coding_trace.jsonl.gz
+traces/tracelab_claude.jsonl
+# New live runs land here; add the ones you keep with `git add -f`
+results/live/*/
+!results/live/live35_*/
+!results/live/live70_ts0.35_*/
+!results/live/tl70_longctx_*/
+!results/live/paired100_*/

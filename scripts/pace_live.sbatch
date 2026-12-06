@@ -8,7 +8,7 @@
 #SBATCH --output=kvplace-live-%j.out
 #
 # Live replay on a Slurm GPU node (PACE-ICE): the arms of modal_live.py, run
-# through scripts/run_baselines.sh. Results go to research/results/live/<run>/.
+# through scripts/run_baselines.sh. Results go to results/live/<run>/.
 #
 # Keep every run on one GPU type (a100 above); other types on ice-gpu are listed
 # by `sinfo -o "%P %G %l %m"`. Command-line options override #SBATCH lines.
@@ -21,13 +21,13 @@
 #   export HF_HOME=<scratch>/hf    # in your shell profile; home quotas are small
 #
 # Usage, from the repo root (sbatch passes the environment through):
-#   TRACE=research/traces/live/live35.jsonl sbatch research/scripts/pace_live.sbatch
+#   TRACE=traces/live/live35.jsonl sbatch scripts/pace_live.sbatch
 #   TRACE=... CONFIGS="tier_reuse tier_lru" RUN=live35_b \
-#     sbatch research/scripts/pace_live.sbatch
-#   TRACE=... CONFIGS=tier_lru DISK_GB_S=0.25 sbatch research/scripts/pace_live.sbatch
+#     sbatch scripts/pace_live.sbatch
+#   TRACE=... CONFIGS=tier_lru DISK_GB_S=0.25 sbatch scripts/pace_live.sbatch
 # Check a node without starting a server:
 #   TRACE=... DRY_RUN=1 srun -p ice-gpu --gres=gpu:a100:1 --mem=64G -t 0:15:00 \
-#     bash research/scripts/pace_live.sbatch
+#     bash scripts/pace_live.sbatch
 #
 # Defaults match results/live/live35_stable_a10g except for the model, the hint
 # transport (UDP), and CPU_BYTES, scaled so the CPU tier holds the same number of
@@ -41,7 +41,7 @@ set -euo pipefail
 die() { echo "pace_live: $*" >&2; exit 1; }
 
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
-[[ -x research/scripts/run_baselines.sh ]] || die "submit from the vllm repo root"
+[[ -x scripts/run_baselines.sh ]] || die "submit from the repository root"
 
 job=${SLURM_JOB_ID:-$$}
 export TRACE=${TRACE:?set TRACE to a trace JSONL}
@@ -52,7 +52,7 @@ export TIME_SCALE=${TIME_SCALE:-0.5}
 export GPU_BLOCKS=${GPU_BLOCKS:-3800}
 export CPU_BYTES=${CPU_BYTES:-4194000000}
 export RUN=${RUN:-$(basename "$TRACE" .jsonl)_$job}
-export OUT=${OUT:-research/results/live/$RUN}
+export OUT=${OUT:-results/live/$RUN}
 export FS_DIR=${FS_DIR:-${TMPDIR:-/tmp}/kvplace_fs_$job}
 # Emulate a slower disk tier (GB/s, see kvplace/slow_disk.py). Unset: real speed.
 export DISK_GB_S=${DISK_GB_S:-}
@@ -119,4 +119,4 @@ if [[ -n ${DRY_RUN:-} ]]; then
   exit 0
 fi
 
-research/scripts/run_baselines.sh
+scripts/run_baselines.sh

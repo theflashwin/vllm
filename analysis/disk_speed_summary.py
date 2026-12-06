@@ -1,4 +1,5 @@
 import json
+
 rows=[json.loads(l) for l in open('results/gate/disk_speed.jsonl')]
 def cap(p,slo=5):
     p=sorted(p)
