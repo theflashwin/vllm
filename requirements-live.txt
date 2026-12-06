@@ -1,5 +1,0 @@
-# Live experiments: Linux with an NVIDIA GPU. vLLM 0.31.0 is the only version
-# the policy is tested with: it builds on private members of LRUCachePolicy.
-vllm==0.31.0
-aiohttp
--r requirements-analysis.txt

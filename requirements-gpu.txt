@@ -1,0 +1,4 @@
+# Live runs on Linux with an NVIDIA GPU. The policy is tested only with
+# vLLM 0.31.0: it builds on internals of vLLM's LRUCachePolicy.
+-r requirements.txt
+vllm==0.31.0

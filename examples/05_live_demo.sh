@@ -3,7 +3,7 @@
 # did: the hint the agent client sends after each response, every eviction
 # with the session LRU would have evicted instead, and each resume.
 #
-# Needs a Linux machine with one NVIDIA GPU (48 GB; we used an L40S), 64 GB of
+# Needs a Linux machine with one NVIDIA GPU (48 GB, we used an L40S), 64 GB of
 # host memory, a local disk for the disk tier, and access to the gated
 # meta-llama/Llama-3.1-8B-Instruct weights. About 20 minutes.
 #
@@ -26,5 +26,5 @@ TRACE=traces/live/demo12.jsonl CONFIGS=tier_reuse PREDICTOR=tool-nfhc \
   FS_DIR=${FS_DIR:-/tmp/kvplace_fs_demo} RUN=demo12 OUT=results/live/demo12 \
   scripts/run_baselines.sh
 
-# Playback at 8x real time; --speed 0 prints everything at once.
+# Playback at 8x real time. --speed 0 prints everything at once.
 PYTHONPATH=. "$PY" -m kvplace.demo view results/live/demo12/tier_reuse --speed 8

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Every live run behind the paper's tables, as Slurm jobs (one GPU each).
-# Results land in results/live/<run>_<jobid>/; examples/02_paper_results.sh
+# Results land in results/live/<run>_<jobid>/. examples/02_reproduce_results.sh
 # reads the run directories listed in analysis/paper_tables.py, so point
 # L70/L35_RUNS there at the new directories to rebuild the tables from them.
 #
-# Cost: each live70 or long-context job takes about 3.5 hours on an L40S;
+# Cost: each live70 or long-context job takes about 3.5 hours on an L40S,
 # each live35 job about 1 hour. 15 + 4 + 3 + 36 = 58 jobs in total.
 set -euo pipefail
 cd "$(dirname "$0")/.."
