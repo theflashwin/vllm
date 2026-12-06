@@ -1,0 +1,8 @@
+# Live experiments (Linux, NVIDIA GPU)
+vllm==0.31.0
+aiohttp
+# Analysis and figures
+numpy
+matplotlib
+# Tests
+pytest
