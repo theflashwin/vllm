@@ -26,7 +26,7 @@ explains its output at the top. What to expect:
 
 | Example | Time | Expected result |
 |---|---|---|
-| 01 | a few seconds | `55 passed`. The vLLM-backed tests of the policy itself are skipped without vLLM, and the header says so |
+| 01 | a few seconds | `55 passed`. The vLLM-backed tests of the policy itself are skipped without vLLM, and the script says so |
 | 02 | 15 s | Ends with `OK: the tables and figures match the report` |
 | 03 | 20 s | A timeline of hints, evictions and resumes, then a summary: 36 of 87 evictions where ours and LRU disagree |
 | 04 | 10 s | With true return times, ReturnAware's p90 resume TTFT (0.76 s) is below LRU's (1.12 s) |
