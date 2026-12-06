@@ -178,3 +178,7 @@ fork. The history of this repository is that directory's history.
 It also puts this repository on `PYTHONPATH` and sets
 `KVPLACE_HINT_ADDR=127.0.0.1:<port>`, the address where the policy listens
 for hints. `ReuseAwareCachePolicy` is the policy's class name in the code.
+
+## License
+
+Apache License 2.0. See `LICENSE`.
