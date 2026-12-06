@@ -1,4 +1,4 @@
 numpy==2.5.5
 matplotlib==3.11.2
-pytest
-aiohttp
+pytest==9.2.0
+aiohttp==3.14.5
