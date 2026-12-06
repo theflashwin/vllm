@@ -31,8 +31,7 @@ def metric(m: dict, name: str, **labels) -> float:
     return sum(
         v
         for k, v in m.items()
-        if k.split("{")[0] == name
-        and all(f'{a}="{b}"' in k for a, b in labels.items())
+        if k.split("{")[0] == name and all(f'{a}="{b}"' in k for a, b in labels.items())
     )
 
 

@@ -36,12 +36,15 @@ simulated time. It mirrors the vLLM data path that matters for placement:
     the write (no CPU pinning; pessimistic, counted in
     `sec_read_after_write_blocks`).
 
-Deliberate simplifications (see README): no GPU working-set pinning, cache
+Deliberate simplifications: no GPU working-set pinning (unless --gpu-admission), cache
 state updates are applied at arrival, GPU<->CPU transfers are uncontended.
 
 Example:
     python -m kvplace.sim trace.jsonl --gpu-blocks 4000 --cpu-blocks 16000 \
-        --policies lru reuse --predictor oracle
+        --policies lru reuse_evict --predictors oracle --gpu-admission
+
+`reuse_evict` is the paper's policy (CPU-tier eviction by predicted return);
+`reuse` adds prefetching and selective writes, which the paper does not use.
 
 """
 
@@ -1839,7 +1842,8 @@ def main() -> None:
         "--predictors",
         nargs="+",
         default=["oracle"],
-        help="none | oracle | noisy:<sigma> | ewma[:<alpha>]",
+        help="names accepted by kvplace.predictors.get_predictor, e.g. oracle, "
+        "tool-nfhc, tool-nfh2, noisy:<sigma>, ewma[:<alpha>]",
     )
     p.add_argument("--gpu-blocks", type=int, default=4000)
     p.add_argument("--cpu-blocks", type=int, default=16000)

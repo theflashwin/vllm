@@ -28,7 +28,8 @@ def main(path: str) -> None:
     print(f"wait between calls: p50 {p50:.2f} s, p90 {p90:.0f} s, p99 {p99:.0f} s")
     for q in (50, 90, 99):
         tok = np.percentile(ctx, q)
-        print(f"context p{q}: {tok / 1e3:.0f}k tokens, {tok * KIB_PER_TOKEN / 2**20:.1f} GiB")
+        gib = tok * KIB_PER_TOKEN / 2**20
+        print(f"context p{q}: {tok / 1e3:.0f}k tokens, {gib:.1f} GiB")
 
     import matplotlib
 
@@ -47,7 +48,7 @@ def main(path: str) -> None:
     fig.tight_layout()
     out = Path(__file__).resolve().parent.parent / "paper" / "figures" / "wait_ccdf.pdf"
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out)
+    fig.savefig(out, metadata={"CreationDate": None, "ModDate": None})
     print(f"wrote {out}")
 
 

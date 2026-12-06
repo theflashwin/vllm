@@ -15,7 +15,7 @@ Mapping (row k of a session, sorted by round_index):
   * gap after turn k = start[k+1] - end[k] (clamped at 0). Its "tool" is
     `human` if row k+1 begins with a user message, else the slowest tool whose
     result feeds row k+1. For Claude rows this gap matches the recorded
-    `tool_wall_latency_ms`; Codex timestamps are less consistent (see README).
+    `tool_wall_latency_ms`; Codex timestamps are less consistent.
 
 Each segment's first-call provider cache hit (`prefix_tokens`) becomes its
 `shared_prefix_tokens`, assuming that content (system prompt, tool

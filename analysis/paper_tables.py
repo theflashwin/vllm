@@ -23,7 +23,9 @@ TABLES = ROOT / "paper" / "tables"
 FIGURES = ROOT / "paper" / "figures"
 rng = np.random.default_rng(0)
 
-# (setting label, run, arm, policy). Every live70/tl70 arm on the L40S.
+# (setting label, run, arm, policy): the live70 and long-context arms in the
+# paper. In the 21 GB slow-disk setting, the 7131811-13 runs share one device
+# for disk reads and writes and the others do not; the report pools them.
 L70 = [
     ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7124913", "tier_lru", "LRU"),
     ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7131805", "tier_reuse", "Ours"),
@@ -44,10 +46,11 @@ L70 = [
     ("Long contexts, 21 GB", "tl70_longctx_7131822", "tier_reuse", "Ours"),
     ("Long contexts, 21 GB", "tl70_longctx_7131823", "tier_reuse", "Oracle"),
 ]
-# The same live70 setting run twice with LRU: run-to-run spread.
+# LRU at a 4.2 GB CPU tier with the native disk, at two loads (time scale 1.0
+# and 2.0): the check that chose time scale 2.0 for live70.
 LOAD_CHECK = [
-    ("4.2 GB, native disk", "live70_ts0.35_7124171", "tier_lru", "LRU (run 1)"),
-    ("4.2 GB, native disk", "live70_ts0.35_7124172", "tier_lru", "LRU (run 2)"),
+    ("4.2 GB, native disk", "live70_ts0.35_7124171", "tier_lru", "LRU, time scale 1.0"),
+    ("4.2 GB, native disk", "live70_ts0.35_7124172", "tier_lru", "LRU, time scale 2.0"),
 ]
 # The earlier tool-nfh2 predictor on the 12.6 GB setting.
 NFH2 = ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7124914", "tier_reuse", "Ours (nfh2)")
@@ -88,8 +91,7 @@ def metric(m: dict, name: str, **labels) -> float:
     return sum(
         v
         for k, v in m.items()
-        if k.split("{")[0] == name
-        and all(f'{a}="{b}"' in k for a, b in labels.items())
+        if k.split("{")[0] == name and all(f'{a}="{b}"' in k for a, b in labels.items())
     )
 
 
@@ -173,6 +175,11 @@ def table(path: str, header: str, rows: list[str], cols: str) -> None:
 S: dict = {}
 
 
+def savefig(fig, name: str) -> None:
+    # No timestamp, so regenerated PDFs are byte-identical to the committed ones.
+    fig.savefig(FIGURES / name, metadata={"CreationDate": None, "ModDate": None})
+
+
 SETTINGS = [
     "12.6 GB, 0.25 GB/s disk",
     "21 GB, 0.25 GB/s disk",
@@ -217,8 +224,16 @@ def avg(setting: str, pol: str, key) -> float:
     return float(np.mean([key(S[ra]) for ra in arms(setting, pol)]))
 
 
-def pct(new: float, base: float) -> str:
-    return "--" if new is base else f"$-${abs(100 * (new / base - 1)):.0f}\\%" if new < base else f"$+${100 * (new / base - 1):.0f}\\%"
+def vs_lru(pol: str, new: float, base: float) -> str:
+    """Change against LRU as a LaTeX cell, '--' on LRU's own row."""
+    if pol == "LRU":
+        return "--"
+    change = 100 * (new / base - 1)
+    return f"{'$-$' if change < 0 else '$+$'}{abs(change):.0f}\\%"
+
+
+def signed(x: float) -> str:
+    return f"{x:+.0f}".replace("-", "$-$") if round(x) else "0"
 
 
 def two_line(setting: str) -> tuple[str, str]:
@@ -247,8 +262,7 @@ def main() -> None:
                 change = "--"
             else:
                 est, lo, hi = paired_change(base, sess)
-                f = lambda x: f"{x:+.0f}".replace("-", "$-$") if round(x) else "0"
-                change = f"{f(est)}\\% \\ci{{{f(lo)}}}{{{f(hi)}}}"
+                change = f"{signed(est)}\\% \\ci{{{signed(lo)}}}{{{signed(hi)}}}"
             rows.append(
                 f"{label} & {pol} & {np.quantile(ttft, 0.5):.2f} & "
                 f"{np.quantile(ttft, 0.9):.2f} & {change} & {100 * queued:.0f}\\% \\\\"
@@ -277,12 +291,13 @@ def main() -> None:
             d = avg(disk, pol, lambda s: s["disk_gb"])
             r = avg(nodisk, pol, lambda s: s["recompute_mtok"]) - new_tokens
             rows.append(
-                f"{label} & {pol} & {d:.0f} & {pct(d, d0) if pol != 'LRU' else '--'} & "
-                f"{r:.2f} & {pct(r, r0) if pol != 'LRU' else '--'} \\\\"
+                f"{label} & {pol} & {d:.0f} & {vs_lru(pol, d, d0)} & "
+                f"{r:.2f} & {vs_lru(pol, r, r0)} \\\\"
             )
     table(
         "work.tex",
-        "CPU tier & Policy & Disk read (GB) & vs.\\ LRU & Recomputed (M tok) & vs.\\ LRU",
+        "CPU tier & Policy & Disk read (GB) & vs.\\ LRU "
+        "& Recomputed (M tok) & vs.\\ LRU",
         rows,
         "llrrrr",
     )
@@ -298,8 +313,8 @@ def main() -> None:
             n = avg(setting, pol, lambda s: s["recomp_n"])
             p90 = avg(setting, pol, lambda s: s["recomp_p90"])
             rows.append(
-                f"{label} & {pol} & {n:.0f} & {pct(n, n0) if pol != 'LRU' else '--'} & "
-                f"{p90:.1f} & {pct(p90, p0) if pol != 'LRU' else '--'} \\\\"
+                f"{label} & {pol} & {n:.0f} & {vs_lru(pol, n, n0)} & "
+                f"{p90:.1f} & {vs_lru(pol, p90, p0)} \\\\"
             )
     table(
         "recompute_resumes.tex",
@@ -329,7 +344,14 @@ def live35_table() -> None:
             key = (round(a["cpu_bytes"] / 1e9, 1), a.get("disk_gb_s"))
             cells.setdefault(key, {}).setdefault(arm, []).append(s)
     rows = []
-    order = [(4.2, None), (4.2, 0.5), (4.2, 0.25), (32.0, None), (32.0, 0.5), (32.0, 0.25)]
+    order = [
+        (4.2, None),
+        (4.2, 0.5),
+        (4.2, 0.25),
+        (32.0, None),
+        (32.0, 0.5),
+        (32.0, 0.25),
+    ]
     for key in order:
         if key not in cells:
             continue
@@ -373,19 +395,27 @@ def figures() -> None:
     fig, ax = plt.subplots(figsize=(3.3, 2.2))
     for label, run, arm, pol in L70[:3]:
         t = S[(run, arm)]["_ttft"]
-        ax.plot(range(len(qs)), np.percentile(t, qs), "o-", ms=2.5, label=pol,
-                color=colors[pol])
+        ax.plot(
+            range(len(qs)),
+            np.percentile(t, qs),
+            "o-",
+            ms=2.5,
+            label=pol,
+            color=colors[pol],
+        )
     ax.set_yscale("log")
     ax.set_xticks(range(len(qs)), [f"p{q}" for q in qs], rotation=45)
     ax.set_ylabel("Resume TTFT (s)")
     ax.axvline(qs.index(90), ls=":", c="k", lw=0.6)
     ax.legend(frameon=False)
     fig.tight_layout()
-    fig.savefig(FIGURES / "ttft_percentiles.pdf")
+    savefig(fig, "ttft_percentiles.pdf")
     plt.close(fig)
 
     # Mean resume TTFT split into queueing and everything else.
-    groups = [e for e in L70 if e[0] in ("12.6 GB, 0.25 GB/s disk", "21 GB, 0.25 GB/s disk")]
+    groups = [
+        e for e in L70 if e[0] in ("12.6 GB, 0.25 GB/s disk", "21 GB, 0.25 GB/s disk")
+    ]
     seen, bars = set(), []
     for label, run, arm, pol in groups:
         if (label, pol) in seen:
@@ -401,27 +431,43 @@ def figures() -> None:
     ax.barh(y, rest, left=q, color="#3b7de8", label="Load + prefill")
     ax.set_yticks(y, [b[0] for b in bars])
     ax.set_xlabel("Mean resume TTFT (s)")
-    ax.legend(frameon=False, fontsize=6.5, ncol=2, loc="lower center",
-              bbox_to_anchor=(0.5, 1.0))
+    ax.legend(
+        frameon=False,
+        fontsize=6.5,
+        ncol=2,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.0),
+    )
     fig.tight_layout()
-    fig.savefig(FIGURES / "ttft_breakdown.pdf")
+    savefig(fig, "ttft_breakdown.pdf")
     plt.close(fig)
 
     # TBT CDF per policy, pooled over every live70 configuration.
     fig, ax = plt.subplots(figsize=(3.3, 1.9))
     for pol in ("LRU", "Ours", "Oracle"):
-        t = np.sort(np.concatenate([
-            S[(r, a)]["_tbt"] for lbl, r, a, p in L70
-            if p == pol and not lbl.startswith("Long")
-        ]))
-        ax.plot(t, np.arange(1, len(t) + 1) / len(t), label=pol, color=colors[pol],
-                lw=1.2, ls={"LRU": "-", "Ours": "--", "Oracle": ":"}[pol])
+        t = np.sort(
+            np.concatenate(
+                [
+                    S[(r, a)]["_tbt"]
+                    for lbl, r, a, p in L70
+                    if p == pol and not lbl.startswith("Long")
+                ]
+            )
+        )
+        ax.plot(
+            t,
+            np.arange(1, len(t) + 1) / len(t),
+            label=pol,
+            color=colors[pol],
+            lw=1.2,
+            ls={"LRU": "-", "Ours": "--", "Oracle": ":"}[pol],
+        )
     ax.set_xlim(20, 50)
     ax.set_xlabel("Time between tokens (ms)")
     ax.set_ylabel("CDF over responses")
     ax.legend(frameon=False, fontsize=6.5, loc="lower right")
     fig.tight_layout()
-    fig.savefig(FIGURES / "tbt_cdf.pdf")
+    savefig(fig, "tbt_cdf.pdf")
     plt.close(fig)
 
     # Disk reads and recompute against LRU, averaged over configurations;
@@ -430,20 +476,27 @@ def figures() -> None:
     # every policy must compute (the computed count in the disk runs, where
     # nothing is lost).
     def mean_of(setting, pol, f):
-        return np.mean([f(S[(r, a)]) for lbl, r, a, p in L70 if lbl == setting and p == pol])
+        return np.mean(
+            [f(S[(r, a)]) for lbl, r, a, p in L70 if lbl == setting and p == pol]
+        )
 
     def reductions(settings, f):
         out = {}
         for pol in ("Ours", "Oracle"):
             out[pol] = [
-                100 * (1 - mean_of(st, pol, f) / mean_of(st, "LRU", f)) for st in settings
+                100 * (1 - mean_of(st, pol, f) / mean_of(st, "LRU", f))
+                for st in settings
             ]
         return out
 
     base = mean_of("12.6 GB, 0.25 GB/s disk", "LRU", lambda s: s["recompute_mtok"])
     groups = {
         "Disk reads": reductions(
-            ["12.6 GB, 0.25 GB/s disk", "21 GB, 0.25 GB/s disk", "Long contexts, 21 GB"],
+            [
+                "12.6 GB, 0.25 GB/s disk",
+                "21 GB, 0.25 GB/s disk",
+                "Long contexts, 21 GB",
+            ],
             lambda s: s["disk_gb"],
         ),
         "Recomputation": reductions(
@@ -457,18 +510,35 @@ def figures() -> None:
         vals = [groups[g][pol] for g in groups]
         mean = np.array([np.mean(v) for v in vals])
         err = np.array([[m - min(v), max(v) - m] for m, v in zip(mean, vals)]).T
-        ax.barh(y + off, mean, height=0.34, color=colors[pol], label=pol,
-                xerr=err, error_kw={"lw": 0.8, "capsize": 2})
+        ax.barh(
+            y + off,
+            mean,
+            height=0.34,
+            color=colors[pol],
+            label=pol,
+            xerr=err,
+            error_kw={"lw": 0.8, "capsize": 2},
+        )
         for yy, v in zip(y + off, vals):
-            ax.text(max(v) + 2, yy, f"{min(v):.0f}--{max(v):.0f}%".replace("--", "–"),
-                    va="center", fontsize=6)
+            ax.text(
+                max(v) + 2,
+                yy,
+                f"{min(v):.0f}--{max(v):.0f}%".replace("--", "–"),
+                va="center",
+                fontsize=6,
+            )
     ax.set_yticks(y, list(groups))
     ax.set_xlim(0, 85)
     ax.set_xlabel("Reduction against LRU (%)")
-    ax.legend(frameon=False, fontsize=6.5, ncol=2, loc="lower center",
-              bbox_to_anchor=(0.5, 1.0))
+    ax.legend(
+        frameon=False,
+        fontsize=6.5,
+        ncol=2,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.0),
+    )
     fig.tight_layout()
-    fig.savefig(FIGURES / "savings.pdf")
+    savefig(fig, "savings.pdf")
     plt.close(fig)
 
 

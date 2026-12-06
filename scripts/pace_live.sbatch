@@ -1,41 +1,37 @@
 #!/bin/bash
 #SBATCH --job-name=kvplace-live
 #SBATCH --partition=ice-gpu
-#SBATCH --gres=gpu:a100:1
+#SBATCH --gres=gpu:l40s:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=04:00:00
 #SBATCH --output=kvplace-live-%j.out
 #
-# Live replay on a Slurm GPU node (PACE-ICE): the arms of modal_live.py, run
-# through scripts/run_baselines.sh. Results go to results/live/<run>/.
+# Live replay on a Slurm GPU node, as used for every run in the paper (an
+# L40S on Georgia Tech's PACE-ICE cluster; the partition above is PACE's).
+# Wraps scripts/run_baselines.sh. Results go to results/live/<run>/.
 #
-# Keep every run on one GPU type (a100 above); other types on ice-gpu are listed
-# by `sinfo -o "%P %G %l %m"`. Command-line options override #SBATCH lines.
+# Keep every run on one GPU type; `sinfo -o "%P %G %l %m"` lists them.
+# Command-line options to sbatch override the #SBATCH lines above.
 #
 # PACE-ICE prohibits Qwen models, so this runs Llama 3.1 8B (gated: accept the
 # license on Hugging Face and run `.venv/bin/hf auth login` once).
 #
-# One-time setup, from the vllm repo root in scratch (same vLLM as modal_live.py):
-#   uv venv --python 3.12 && uv pip install vllm==0.31.0 aiohttp
+# One-time setup, from the repository root:
+#   uv venv --python 3.12 && uv pip install -r requirements-live.txt
 #   export HF_HOME=<scratch>/hf    # in your shell profile; home quotas are small
 #
-# Usage, from the repo root (sbatch passes the environment through):
+# Usage, from the repository root (sbatch passes the environment through):
 #   TRACE=traces/live/live35.jsonl sbatch scripts/pace_live.sbatch
-#   TRACE=... CONFIGS="tier_reuse tier_lru" RUN=live35_b \
-#     sbatch scripts/pace_live.sbatch
 #   TRACE=... CONFIGS=tier_lru DISK_GB_S=0.25 sbatch scripts/pace_live.sbatch
 # Check a node without starting a server:
-#   TRACE=... DRY_RUN=1 srun -p ice-gpu --gres=gpu:a100:1 --mem=64G -t 0:15:00 \
+#   TRACE=... DRY_RUN=1 srun -p ice-gpu --gres=gpu:l40s:1 --mem=64G -t 0:15:00 \
 #     bash scripts/pace_live.sbatch
 #
-# Defaults match results/live/live35_stable_a10g except for the model, the hint
-# transport (UDP), and CPU_BYTES, scaled so the CPU tier holds the same number of
-# tokens (Llama 3.1 8B keeps 128 KiB of KV per token, Qwen2.5-7B 56 KiB).
-# Arms run in CONFIGS order;
-# swap the order between repeats. results/ is gitignored: commit with `git add -f`.
-# The replay writes its rows only when an arm ends, so a job killed at the
-# walltime loses that arm. Set DEADLINE_S (per arm) so all arms fit in --time.
+# CPU_BYTES is the CPU tier size; Llama 3.1 8B keeps 128 KiB of KV per token.
+# Arms run in CONFIGS order. The replay writes its rows only when an arm ends,
+# so a job killed at the walltime loses that arm: set DEADLINE_S (per arm) so
+# all arms fit in --time.
 set -euo pipefail
 
 die() { echo "pace_live: $*" >&2; exit 1; }
@@ -47,7 +43,7 @@ job=${SLURM_JOB_ID:-$$}
 export TRACE=${TRACE:?set TRACE to a trace JSONL}
 export CONFIGS=${CONFIGS:-"tier_lru tier_reuse"}
 export MODEL=${MODEL:-meta-llama/Llama-3.1-8B-Instruct}
-export PREDICTOR=${PREDICTOR:-tool-nfh2}
+export PREDICTOR=${PREDICTOR:-tool-nfhc}
 export TIME_SCALE=${TIME_SCALE:-0.5}
 export GPU_BLOCKS=${GPU_BLOCKS:-3800}
 export CPU_BYTES=${CPU_BYTES:-4194000000}

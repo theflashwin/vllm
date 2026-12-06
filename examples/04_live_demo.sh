@@ -3,8 +3,8 @@
 # did: the hint the agent client sends after each response, every eviction
 # with the session LRU would have evicted instead, and each resume.
 #
-# Needs a Linux machine with one NVIDIA GPU (48 GB; we used an L40S), 32 GB of
-# free host memory, a local disk for the disk tier, and access to the gated
+# Needs a Linux machine with one NVIDIA GPU (48 GB; we used an L40S), 64 GB of
+# host memory, a local disk for the disk tier, and access to the gated
 # meta-llama/Llama-3.1-8B-Instruct weights. About 20 minutes.
 #
 # On a Slurm cluster, submit the same run with scripts/pace_live.sbatch:

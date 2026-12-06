@@ -6,7 +6,7 @@ turns share an exact prefix (no chat-template or tokenizer drift). Turn k+1's
 prompt contains synthetic stand-ins for turn k's output, so those tokens are
 recomputed — the simulator models them the same way.
 
-With a post-response predictor (e.g. `tool`), each turn's request carries
+With a post-response predictor (e.g. `tool-nfhc`), each turn's request carries
 its session identity without a reuse estimate. The estimate follows right
 after the response, once the agent knows its tool: as a UDP datagram to the
 policy with `--hint-addr`, otherwise as a hint-only request (same prefix + one

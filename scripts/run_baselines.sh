@@ -1,24 +1,30 @@
 #!/usr/bin/env bash
-# Week-1 baselines: start vLLM with each offload config, replay the trace,
-# collect results/<run>/<config>/{requests.csv,metrics_delta.json,server.log}.
+# Start vLLM with each configuration in CONFIGS, replay a trace against it,
+# and collect results in $OUT/<config>/: requests.csv, metrics_delta.json,
+# server.log and summary.txt. Defaults match the paper's live runs; on Slurm,
+# scripts/pace_live.sbatch wraps this script.
 #
-# Usage (from the repository root, on the GPU box):
-#   TRACE=traces/syn.jsonl FS_DIR=/mnt/nvme/kvplace scripts/run_baselines.sh
-#   CONFIGS="cpu_lru tier_lru" scripts/run_baselines.sh   # subset
+# Usage, from the repository root on a GPU machine:
+#   TRACE=traces/live/live35.jsonl scripts/run_baselines.sh
+#   TRACE=... CONFIGS="cpu_lru cpu_reuse" CPU_BYTES=12582912000 scripts/run_baselines.sh
+#
+# Configurations: tier_* use a CPU tier plus a disk tier, cpu_* a CPU tier
+# only (evicted KV is recomputed), gpu_only no offloading. *_lru and *_arc are
+# vLLM's policies, *_reuse is ReturnAware (kvplace.vllm_policy).
 set -euo pipefail
 
-MODEL=${MODEL:-Qwen/Qwen2.5-7B-Instruct}
+MODEL=${MODEL:-meta-llama/Llama-3.1-8B-Instruct}
 TRACE=${TRACE:?set TRACE to a trace JSONL}
 FS_DIR=${FS_DIR:-/tmp/kvplace_fs}
 [[ $FS_DIR == /* ]] || FS_DIR=$PWD/$FS_DIR  # the server runs in another directory
 PORT=${PORT:-8000}
-GPU_BLOCKS=${GPU_BLOCKS:-3000}          # forces GPU prefix-cache pressure
-CPU_BYTES=${CPU_BYTES:-10000000000}     # total across workers
+GPU_BLOCKS=${GPU_BLOCKS:-3800}          # limits the GPU KV cache (16 tokens per block)
+CPU_BYTES=${CPU_BYTES:-12582912000}     # CPU tier size in bytes
 BLOCK_SIZE=${BLOCK_SIZE:-16}
 MAX_LEN=${MAX_LEN:-32768}
 TIME_SCALE=${TIME_SCALE:-1.0}
-PREDICTOR=${PREDICTOR:-tool}            # same hint-only traffic for all configs
-CONFIGS=${CONFIGS:-"gpu_only cpu_lru cpu_arc tier_lru tier_arc"}
+PREDICTOR=${PREDICTOR:-tool-nfhc}       # hints every config receives (kvplace.predictors)
+CONFIGS=${CONFIGS:-"tier_lru tier_reuse"}
 RUN=${RUN:-$(date +%Y%m%d_%H%M%S)}
 OUT=${OUT:-results/$RUN}
 PY=${PY:-.venv/bin/python}
@@ -28,8 +34,11 @@ DEADLINE_S=${DEADLINE_S:-}              # stop the replay and save rows after th
 DISK_GB_S=${DISK_GB_S:-}                # emulate a disk this slow (GB/s); unset: real speed
 DISK_SHARED=${DISK_SHARED:-}            # set: reads and writes share the DISK_GB_S device
 DEMO=${DEMO:-}                          # set: log hints, evictions and turns for kvplace.demo
-# UDP port for post-response hints. Unset: hint-only requests through the engine.
-HINT_PORT=${HINT_PORT:-}
+# UDP port where the policy listens for hints. Empty: send each hint as an
+# extra one-token request through the engine instead (the early design).
+HINT_PORT=${HINT_PORT-8001}
+# FlashInfer's sampler compiles at start-up; replays decode greedily anyway.
+export VLLM_USE_FLASHINFER_SAMPLER=${VLLM_USE_FLASHINFER_SAMPLER:-0}
 HINT_TRANSPORT=request
 if [[ -n $HINT_PORT ]]; then
   HINT_TRANSPORT=udp
@@ -88,9 +97,9 @@ wait_healthy() {
 [[ $FS_DIR == *kvplace* ]] || { echo "FS_DIR must contain 'kvplace'" >&2; exit 1; }
 
 mkdir -p "$OUT"
-git rev-parse HEAD > "$OUT/vllm_commit.txt"
+git rev-parse HEAD > "$OUT/commit.txt" 2>/dev/null || echo unknown > "$OUT/commit.txt"
 cp "$TRACE" "$OUT/trace.jsonl"
-# Same keys as modal_live.py writes.
+# Same keys as scripts/modal/modal_live.py writes.
 # shellcheck disable=SC2086
 configs_json=$(printf '"%s", ' $CONFIGS)
 cat > "$OUT/args.json" <<EOF

@@ -1,0 +1,4 @@
+# Tables, figures, simulator and tests (any OS, no GPU)
+numpy
+matplotlib
+pytest
