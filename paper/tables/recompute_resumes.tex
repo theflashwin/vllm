@@ -1,0 +1,13 @@
+\begin{tabular}{llrrrr}
+\toprule
+CPU tier & Policy & Resumes & vs.\ LRU & p90 TTFT (s) & vs.\ LRU \\
+\midrule
+Smaller & LRU & 115 & -- & 24.7 & -- \\
+ & Ours & 94 & $-$18\% & 15.6 & $-$37\% \\
+ & Oracle & 71 & $-$38\% & 13.1 & $-$47\% \\
+\midrule
+Larger & LRU & 36 & -- & 8.8 & -- \\
+ & Ours & 34 & $-$6\% & 9.8 & $+$12\% \\
+ & Oracle & 13 & $-$64\% & 4.1 & $-$53\% \\
+\bottomrule
+\end{tabular}
