@@ -109,6 +109,7 @@ All examples run from the repository root.
 | `examples/03_simulator.sh` | LRU against ReturnAware in the simulator. The script explains its output | uv | 10 s |
 | `examples/04_live_demo.sh` | A live vLLM run of ReturnAware, then a playback of each hint, each eviction (with LRU's choice next to it) and each resume | GPU | 20 min |
 | `examples/05_paper_runs.sh` | Submits every live run in the report as Slurm jobs | Slurm, GPUs | 58 jobs of 1 to 3.5 h |
+| `examples/06_demo_playback.sh` | Plays back the recorded demo run from example 04 | uv | 1 min |
 
 ## Reproducing the report's results
 
@@ -196,6 +197,7 @@ request traffic.
 | `live70_ts0.35_*` | live70 at 12.6 and 21 GB CPU tiers, with a disk throttled to 0.25 GB/s and without a disk |
 | `tl70_longctx_*` | The long-context trace, 21 GB CPU tier, native disk |
 | `live35_*` | CPU tier size and disk speed: 4.2 or 32 GB, native disk or 0.5 or 0.25 GB/s, three runs per policy. Our policy used `tool-nfh2` here |
+| `demo12` | The demo run from `examples/04_live_demo.sh` (L40S, 15 minutes), with the policy's and the client's event logs. Under this much pressure, our policy eventually evicts every session LRU would have evicted too, so the playback shows the mechanism rather than a benefit |
 | `paired100_*` | Earlier A100 runs with Qwen2.5-7B on Modal, at an overloaded setting. `paired100_a`'s `tier_reuse` ran the first version of the policy, which scored every chunk on each eviction and stalled the scheduler (p50 232 s); `paired100_a2` repeats it with the per-session index |
 
 Details a reader of the raw runs should know:

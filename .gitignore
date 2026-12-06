@@ -11,3 +11,4 @@ results/live/*/
 !results/live/live70_ts0.35_*/
 !results/live/tl70_longctx_*/
 !results/live/paired100_*/
+!results/live/demo12/

@@ -1,0 +1,4 @@
+deadline: stopped 1 of 12 sessions
+138 requests in 900s; resume TTFT p50=0.136 p90=0.607 p99=5.935
+138 hints sent by UDP
+UDP hints: 138 sent, 138 read by the policy

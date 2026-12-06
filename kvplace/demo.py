@@ -225,11 +225,15 @@ def view(args) -> None:
         print(f"{feed.c['dim']}{feed.clock(t)}{feed.c['off']}  {text}", flush=True)
 
     c = feed.c
-    hinted = sum((e["session"], e["turn"]) in received for e in sent)
+    # The policy logs only hints with a prediction or a final flag; the tool
+    # predictor makes none until it has seen a tool a few times.
+    predicted = [e for e in sent if e.get("back_in_s") is not None or e.get("final")]
+    hinted = sum((e["session"], e["turn"]) in received for e in predicted)
     print()
     print(f"{c['bold']}Summary{c['off']}")
     print(
-        f"  hints sent by the agent client: {len(sent)}, read by the policy: {hinted}"
+        f"  hints sent by the agent client: {len(sent)}, with a prediction: "
+        f"{len(predicted)}, of which read by the policy: {hinted}"
     )
     print(f"  evictions where ours and LRU disagree: {feed.disagree} of {feed.windows}")
     if feed.kept:
