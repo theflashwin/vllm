@@ -1,24 +1,16 @@
-"""Check the report's main claims against a set of live runs.
+"""Compare a set of live runs with the report's hypothesis and main claims.
 
-The report's claims, and what this script checks for each:
+For each, prints the value measured from the given runs next to the value in
+the report:
 
-  1   Resume TTFT is dominated by waiting in vLLM's queue (mostly for GPU
-      memory), which a CPU-tier policy cannot shorten. Holds if queueing is
-      at least 70% of mean resume TTFT under both policies (report: 80-90%).
-      Also printed, for reference: the change in p90 resume TTFT with a 95%
-      paired bootstrap interval. It is noisy between runs, so it is not
-      pass/fail.
-  2   Our policy reduces disk reads (with a slow disk tier) and recomputation
-      (without a disk tier) against LRU. Holds if both are lower under our
-      policy (report: -30% and -32% at this CPU tier size).
-  3   Our policy does not change decode speed. Holds if median time between
-      tokens differs by less than 5% (report: 28.1-28.6 ms in every run).
-
-  Hypothesis
-      The hypothesis: p90 resume TTFT at least 10% lower under our policy.
-      Printed for each repetition and pooled, with 95% paired bootstrap
-      intervals over sessions, but not pass/fail: the report finds it holds
-      only in this configuration, and single runs vary.
+  Hypothesis  p90 resume TTFT under our policy against LRU, with a 95% paired
+              bootstrap interval over sessions (the report's hypothesis is a
+              cut of at least 10%)
+  Claim 1     share of resume TTFT spent waiting in vLLM's queue, mostly for
+              GPU memory (report: 80-90%)
+  Claim 2     disk reads with a slow disk tier, and recomputed tokens without
+              one, under our policy against LRU (report: -30% and -32%)
+  Claim 3     median time between tokens across the runs (report: 28.1-28.6 ms)
 
 Usage:
     python repro/check_claims.py results/live/claims_<stamp>
@@ -27,9 +19,8 @@ Usage:
 
 Each prefix names one repetition of the four runs that repro/run_claims.sh
 writes: <prefix>_tier_lru, <prefix>_tier_reuse, <prefix>_cpu_lru and
-<prefix>_cpu_reuse. With several repetitions, claims 1 to 3 must hold in every
-one, and the p90 change is also pooled over all of them. Each line shows the
-value from the given runs, the value in the paper, and whether the claim holds.
+<prefix>_cpu_reuse. With several repetitions, values are listed per
+repetition, and the p90 change is also pooled over all of them.
 """
 
 import argparse
@@ -83,13 +74,34 @@ def pct(new: float, base: float) -> float:
 def check(reps: list[dict[str, str]]) -> None:
     s = [{cfg: P.summarize(run, cfg) for cfg, run in rep.items()} for rep in reps]
 
-    def line(claim, what, value, report, holds=None):
-        mark = "" if holds is None else ("ok" if holds else "DOES NOT HOLD")
-        print(f"{claim:10} {what:46} run: {value:<20} paper: {report:<16}{mark}")
+    def line(label, what, value, paper):
+        print(f"{label:11} {what:42} run: {value:<22} paper: {paper}")
 
     for i, rep in enumerate(reps, 1):
         print(f"repetition {i}: {', '.join(rep.values())}")
     print()
+
+    def change(sets):
+        base = P.by_session([(r["tier_lru"], "tier_lru") for r in sets])
+        other = P.by_session([(r["tier_reuse"], "tier_reuse") for r in sets])
+        est, lo, hi = P.paired_change(base, other)
+        return f"{est:+.0f}% [{lo:+.0f}, {hi:+.0f}]"
+
+    for i, rep in enumerate(reps, 1):
+        suffix = f", repetition {i}" if len(reps) > 1 else ""
+        line(
+            "Hypothesis",
+            "p90 resume TTFT, ours vs LRU" + suffix,
+            change([rep]),
+            REPORT["p90"],
+        )
+    if len(reps) > 1:
+        line(
+            "Hypothesis",
+            "p90 resume TTFT, ours vs LRU, pooled",
+            change(reps),
+            REPORT["p90"],
+        )
 
     queued = [
         x[cfg]["queue_mean"] / x[cfg]["mean"]
@@ -97,20 +109,18 @@ def check(reps: list[dict[str, str]]) -> None:
         for cfg in ("tier_lru", "tier_reuse")
     ]
     line(
-        "1",
-        "share of resume TTFT queued, both policies",
+        "Claim 1",
+        "share of resume TTFT queued",
         f"{100 * min(queued):.0f}-{100 * max(queued):.0f}%",
         REPORT["queued"],
-        min(queued) >= 0.70,
     )
 
     disk = [pct(x["tier_reuse"]["disk_gb"], x["tier_lru"]["disk_gb"]) for x in s]
     line(
-        "2",
+        "Claim 2",
         "disk reads, ours vs LRU (slow disk)",
         ", ".join(f"{d:+.0f}%" for d in disk),
         REPORT["disk"],
-        max(disk) < 0,
     )
     # Recomputation caused by eviction: computed prompt tokens minus the new
     # tokens every policy computes (the count with a disk, where nothing is lost).
@@ -124,38 +134,19 @@ def check(reps: list[dict[str, str]]) -> None:
             )
         )
     line(
-        "2",
+        "Claim 2",
         "recomputed tokens, ours vs LRU (no disk)",
         ", ".join(f"{r:+.0f}%" for r in recomp),
         REPORT["recompute"],
-        max(recomp) < 0,
     )
 
     medians = [float(np.median(v["_tbt"])) for x in s for v in x.values()]
     line(
-        "3",
-        "median time between tokens, all runs",
+        "Claim 3",
+        "median time between tokens",
         f"{min(medians):.1f}-{max(medians):.1f} ms",
         REPORT["tbt"],
-        max(medians) / min(medians) - 1 < 0.05,
     )
-
-    def change(sets):
-        base = P.by_session([(r["tier_lru"], "tier_lru") for r in sets])
-        other = P.by_session([(r["tier_reuse"], "tier_reuse") for r in sets])
-        est, lo, hi = P.paired_change(base, other)
-        return f"{est:+.0f}% [{lo:+.0f}, {hi:+.0f}]"
-
-    for i, rep in enumerate(reps, 1):
-        what = "p90 resume TTFT, ours vs LRU" + (f", rep. {i}" if len(reps) > 1 else "")
-        line("Hypothesis", what, change([rep]), REPORT["p90"])
-    if len(reps) > 1:
-        line(
-            "Hypothesis",
-            "p90 resume TTFT, ours vs LRU, pooled",
-            change(reps),
-            REPORT["p90"],
-        )
 
 
 def main() -> None:

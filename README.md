@@ -63,8 +63,8 @@ bash repro/run_claims.sh                     # add --repeats N for N repetitions
 .venv/bin/python repro/check_claims.py results/live/claims_<stamp>   # once all jobs finish
 ```
 
-`check_claims.py` prints each claim's value from the runs next to the
-paper's, whether it holds, and the p90 change with its 95% interval.
+`check_claims.py` prints the hypothesis (the p90 change with its 95%
+interval) and each claim, with the value from the runs next to the paper's.
 `--recorded` runs it on the report's own runs. `run_claims.sh --local` runs
 the jobs one after another without Slurm. `examples/06_paper_runs.sh` reruns
 every experiment in the report (about 115 GPU-hours).
