@@ -1,7 +1,7 @@
 # Recorded live runs
 
 Each directory in `live/` is one job: `args.json` (settings), `node.txt`
-(host, GPU, disk check, code commit; not in the A100 runs), and for each policy a subdirectory with
+(host, GPU, disk check and code commit, missing for the A100 runs), and for each policy a subdirectory with
 `requests.csv` (every request, with its TTFT and end-to-end time),
 `metrics_delta.json` (vLLM's counters over the run), `server.log` and
 `summary.txt`. `analysis/paper_tables.py` lists which runs feed each table.
@@ -14,7 +14,7 @@ Each directory in `live/` is one job: `args.json` (settings), `node.txt`
 | `demo12` | The demo run, with the policy's and the client's event logs for `kvplace.demo` |
 | `paired100_*` | Earlier A100 runs with Qwen2.5-7B, at an overloaded setting |
 
-Details for anyone reading the raw runs:
+Details for anyone reading the raw runs (not needed to reproduce the results):
 
 - In the 21 GB slow-disk setting, `7131811`, `7131812` and `7131813` share one
   device for disk reads and writes (`disk_shared` in `args.json`) and the

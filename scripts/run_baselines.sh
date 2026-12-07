@@ -15,7 +15,7 @@ set -euo pipefail
 
 MODEL=${MODEL:-meta-llama/Llama-3.1-8B-Instruct}
 TRACE=${TRACE:?set TRACE to a trace JSONL}
-FS_DIR=${FS_DIR:-/tmp/kvplace_fs}
+FS_DIR=${FS_DIR:-${TMPDIR:-/tmp}/kvplace_fs}   # needs up to 300 GB per run
 [[ $FS_DIR == /* ]] || FS_DIR=$PWD/$FS_DIR  # the server runs in another directory
 PORT=${PORT:-8000}
 GPU_BLOCKS=${GPU_BLOCKS:-3800}          # limits the GPU KV cache (16 tokens per block)

@@ -78,7 +78,7 @@ for ((rep = 1; rep <= REPEATS; rep++)); do
         ${PARTITION:+--partition=$PARTITION} scripts/pace_live.sbatch
     else
       env "${COMMON[@]}" $vars CONFIGS=$cfg RUN=$run OUT=results/live/$run \
-        FS_DIR="${FS_DIR:-$PWD/kvplace_fs}" scripts/run_baselines.sh
+        scripts/run_baselines.sh
     fi
   done
 done

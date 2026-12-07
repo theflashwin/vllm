@@ -1,11 +1,10 @@
 """Figure 1 and the trace statistics in Sections 1-2 of the paper.
 
-Reads a trace converted from the public TraceLab dataset (see README.md) and
+Reads a trace converted from the public TraceLab dataset (see traces/README.md) and
 prints the wait and context percentiles, then plots the complementary CDF of
 the wait between model calls to paper/figures/wait_ccdf.pdf.
 
-    uv run -q --no-project --python 3.12 --with numpy --with matplotlib \
-        python analysis/wait_ccdf.py traces/tracelab_claude.jsonl
+    .venv/bin/python analysis/wait_ccdf.py traces/tracelab_claude.jsonl
 """
 
 import sys

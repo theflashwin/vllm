@@ -27,7 +27,7 @@ TRACE=traces/live/demo12.jsonl CONFIGS=tier_reuse PREDICTOR=tool-nfhc \
   MODEL=meta-llama/Llama-3.1-8B-Instruct GPU_BLOCKS=3800 \
   CPU_BYTES=12582912000 DISK_GB_S=0.25 TIME_SCALE=1.0 DEADLINE_S=900 \
   HINT_PORT=${HINT_PORT:-8001} KVPLACE_LOG_HINTS=1 DEMO=1 \
-  FS_DIR=${FS_DIR:-$PWD/kvplace_fs} RUN=$RUN OUT=results/live/$RUN \
+  RUN=$RUN OUT=results/live/$RUN \
   scripts/run_baselines.sh
 
 # Playback at 8x real time. --speed 0 prints everything at once.

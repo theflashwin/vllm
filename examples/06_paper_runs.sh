@@ -16,7 +16,7 @@ SB="sbatch --gres=${GRES:-gpu:l40s:1} --mem=64G ${PARTITION:+--partition=$PARTIT
 L70=traces/live/live70_ts0.35.jsonl
 ARMS="tier_lru:tool-nfh2 tier_reuse:tool-nfhc tier_reuse:oracle"
 
-# Tables 2-4 and Figures 2-5: live70 with a slow disk and without a disk, at
+# Tables 3-5 and Figures 3-6: live70 with a slow disk and without a disk, at
 # two CPU tier sizes (12.6 and 21 GB). The 21 GB slow-disk setting was run
 # twice per policy.
 for cpu in 12582912000 20971520000; do
@@ -56,7 +56,7 @@ for arm in $ARMS; do
     DEADLINE_S=14400 $SB -t 4:45:00 scripts/pace_live.sbatch
 done
 
-# Table 5 (CPU tier size): live35, three runs per arm, CPU tier 4.2 or 32 GB,
+# Table 6 (CPU tier size): live35, three runs per arm, CPU tier 4.2 or 32 GB,
 # native disk or throttled to 0.5 or 0.25 GB/s. These runs used the
 # tool-nfh2 predictor for our policy.
 for rep in 1 2 3; do

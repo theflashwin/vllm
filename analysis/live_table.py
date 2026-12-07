@@ -3,8 +3,7 @@
 TTFT covers resumed turns (turn > 0). The p90/p99 intervals are 95% bootstrap
 intervals over sessions. Prints tab-separated rows.
 
-    uv run -q --no-project --python 3.12 --with numpy \
-        python analysis/live_table.py results/live/live70_ts0.35_*
+    .venv/bin/python analysis/live_table.py results/live/live70_ts0.35_*
 """
 
 import csv

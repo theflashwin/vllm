@@ -7,8 +7,7 @@ paper/figures/. Resume TTFT covers turns after the first; TBT is
 Intervals are 95% bootstrap intervals over sessions; changes against LRU
 resample the same sessions for both policies.
 
-    uv run -q --no-project --python 3.12 --with numpy --with matplotlib \
-        python analysis/paper_tables.py
+    .venv/bin/python analysis/paper_tables.py
 """
 
 import csv
@@ -21,7 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVE = ROOT / "results" / "live"
 TABLES = ROOT / "paper" / "tables"
 FIGURES = ROOT / "paper" / "figures"
-rng = np.random.default_rng(0)
+SEED = (
+    0  # every bootstrap starts from this seed, so results do not depend on call order
+)
 
 # (setting label, run, arm, policy): the live70 and long-context arms in the
 # paper. In the 21 GB slow-disk setting, the 7131811-13 runs share one device
@@ -100,6 +101,7 @@ def boot(pairs: list[tuple[str, float]], q: float, n: int = 1000) -> tuple:
     for sid, v in pairs:
         by.setdefault(sid, []).append(v)
     groups = [np.array(v) for v in by.values()]
+    rng = np.random.default_rng(SEED)
     est = float(np.quantile(np.concatenate(groups), q))
     out = []
     for _ in range(n):
@@ -216,6 +218,7 @@ def paired_change(base: dict, other: dict, q: float = 0.9, n: int = 2000) -> tup
     interval that resamples sessions for both policies together (every
     policy replays the same sessions)."""
     sids = sorted(set(base) & set(other))
+    rng = np.random.default_rng(SEED)
 
     def stat(pick):
         a = np.concatenate([base[sids[i]] for i in pick])
