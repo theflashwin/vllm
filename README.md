@@ -49,22 +49,22 @@ settings.
 The report tests whether evicting the sessions predicted to return last cuts
 p90 resume TTFT by at least 10% against LRU. Its main claims:
 
-- **C1.** 80-90% of resume TTFT is spent waiting in vLLM's queue, mostly for
-  GPU memory, which a CPU-tier policy cannot shorten.
-- **C2.** The policy cuts disk reads (-30%) and recomputation (-32%).
-- **C3.** The policy does not change time between tokens.
+1. 80-90% of resume TTFT is spent waiting in vLLM's queue, mostly for
+   GPU memory, which a CPU-tier policy cannot shorten.
+2. The policy cuts disk reads (-30%) and recomputation (-32%).
+3. The policy does not change time between tokens.
 
-One experiment covers all three, and the hypothesis: live70 with a 12.6 GB CPU
-tier, LRU against ReturnAware, with a disk throttled to 0.25 GB/s and without
-a disk. It is four Slurm jobs of about 3.5 hours each, run in parallel:
+One experiment covers all three claims and the hypothesis: live70 with a
+12.6 GB CPU tier, LRU against ReturnAware, with a disk throttled to
+0.25 GB/s and without a disk. It is four Slurm jobs of about 3.5 hours each, run in parallel:
 
 ```bash
 bash repro/run_claims.sh                     # add --repeats N for N repetitions
 .venv/bin/python repro/check_claims.py results/live/claims_<stamp>   # once all jobs finish
 ```
 
-`check_claims.py` prints each claim's value next to the report's, says
-whether it holds, and prints the p90 change with its 95% interval.
+`check_claims.py` prints each claim's value from the runs next to the
+paper's, whether it holds, and the p90 change with its 95% interval.
 `--recorded` runs it on the report's own runs. `run_claims.sh --local` runs
 the jobs one after another without Slurm. `examples/06_paper_runs.sh` reruns
 every experiment in the report (about 115 GPU-hours).

@@ -2,19 +2,20 @@
 
 The report's claims, and what this script checks for each:
 
-  C1  Resume TTFT is dominated by waiting in vLLM's queue (mostly for GPU
+  1   Resume TTFT is dominated by waiting in vLLM's queue (mostly for GPU
       memory), which a CPU-tier policy cannot shorten. Holds if queueing is
       at least 70% of mean resume TTFT under both policies (report: 80-90%).
       Also printed, for reference: the change in p90 resume TTFT with a 95%
       paired bootstrap interval. It is noisy between runs, so it is not
       pass/fail.
-  C2  Our policy reduces disk reads (with a slow disk tier) and recomputation
+  2   Our policy reduces disk reads (with a slow disk tier) and recomputation
       (without a disk tier) against LRU. Holds if both are lower under our
       policy (report: -30% and -32% at this CPU tier size).
-  C3  Our policy does not change decode speed. Holds if median time between
+  3   Our policy does not change decode speed. Holds if median time between
       tokens differs by less than 5% (report: 28.1-28.6 ms in every run).
 
-  H   The hypothesis: p90 resume TTFT at least 10% lower under our policy.
+  Hypothesis
+      The hypothesis: p90 resume TTFT at least 10% lower under our policy.
       Printed for each repetition and pooled, with 95% paired bootstrap
       intervals over sessions, but not pass/fail: the report finds it holds
       only in this configuration, and single runs vary.
@@ -26,7 +27,7 @@ Usage:
 
 Each prefix names one repetition of the four runs that repro/run_claims.sh
 writes: <prefix>_tier_lru, <prefix>_tier_reuse, <prefix>_cpu_lru and
-<prefix>_cpu_reuse. With several repetitions, C1 to C3 must hold in every
+<prefix>_cpu_reuse. With several repetitions, claims 1 to 3 must hold in every
 one, and the p90 change is also pooled over all of them. Each line shows the
 value from the given runs, the value in the paper, and whether the claim holds.
 """
@@ -84,7 +85,7 @@ def check(reps: list[dict[str, str]]) -> None:
 
     def line(claim, what, value, report, holds=None):
         mark = "" if holds is None else ("ok" if holds else "DOES NOT HOLD")
-        print(f"{claim:3} {what:46} run: {value:<20} paper: {report:<16}{mark}")
+        print(f"{claim:10} {what:46} run: {value:<20} paper: {report:<16}{mark}")
 
     for i, rep in enumerate(reps, 1):
         print(f"repetition {i}: {', '.join(rep.values())}")
@@ -96,7 +97,7 @@ def check(reps: list[dict[str, str]]) -> None:
         for cfg in ("tier_lru", "tier_reuse")
     ]
     line(
-        "C1",
+        "1",
         "share of resume TTFT queued, both policies",
         f"{100 * min(queued):.0f}-{100 * max(queued):.0f}%",
         REPORT["queued"],
@@ -105,7 +106,7 @@ def check(reps: list[dict[str, str]]) -> None:
 
     disk = [pct(x["tier_reuse"]["disk_gb"], x["tier_lru"]["disk_gb"]) for x in s]
     line(
-        "C2",
+        "2",
         "disk reads, ours vs LRU (slow disk)",
         ", ".join(f"{d:+.0f}%" for d in disk),
         REPORT["disk"],
@@ -123,7 +124,7 @@ def check(reps: list[dict[str, str]]) -> None:
             )
         )
     line(
-        "C2",
+        "2",
         "recomputed tokens, ours vs LRU (no disk)",
         ", ".join(f"{r:+.0f}%" for r in recomp),
         REPORT["recompute"],
@@ -132,7 +133,7 @@ def check(reps: list[dict[str, str]]) -> None:
 
     medians = [float(np.median(v["_tbt"])) for x in s for v in x.values()]
     line(
-        "C3",
+        "3",
         "median time between tokens, all runs",
         f"{min(medians):.1f}-{max(medians):.1f} ms",
         REPORT["tbt"],
@@ -147,9 +148,14 @@ def check(reps: list[dict[str, str]]) -> None:
 
     for i, rep in enumerate(reps, 1):
         what = "p90 resume TTFT, ours vs LRU" + (f", rep. {i}" if len(reps) > 1 else "")
-        line("H", what, change([rep]), REPORT["p90"])
+        line("Hypothesis", what, change([rep]), REPORT["p90"])
     if len(reps) > 1:
-        line("H", "p90 resume TTFT, ours vs LRU, pooled", change(reps), REPORT["p90"])
+        line(
+            "Hypothesis",
+            "p90 resume TTFT, ours vs LRU, pooled",
+            change(reps),
+            REPORT["p90"],
+        )
 
 
 def main() -> None:
