@@ -14,13 +14,21 @@ The report's claims, and what this script checks for each:
   C3  Our policy does not change decode speed. Holds if median time between
       tokens differs by less than 5% (report: 28.1-28.6 ms in every run).
 
+  H   The hypothesis: p90 resume TTFT at least 10% lower under our policy.
+      Printed for each repetition and pooled, with 95% paired bootstrap
+      intervals over sessions, but not pass/fail: the report finds it holds
+      only in this configuration, and single runs vary.
+
 Usage:
     python repro/check_claims.py results/live/claims_<stamp>
     python repro/check_claims.py --recorded     # the report's own runs
+    python repro/check_claims.py --recorded results/live/claims_<stamp>_r*
 
-The first form reads the four runs that repro/run_claims.sh wrote, named
-<prefix>_tier_lru, <prefix>_tier_reuse, <prefix>_cpu_lru and
-<prefix>_cpu_reuse. Exits with status 1 if a claim does not hold.
+Each prefix names one repetition of the four runs that repro/run_claims.sh
+writes: <prefix>_tier_lru, <prefix>_tier_reuse, <prefix>_cpu_lru and
+<prefix>_cpu_reuse. With several repetitions, C1 to C3 must hold in every
+one, and the p90 change is also pooled over all of them. Exits with status 1
+if a claim does not hold.
 """
 
 import argparse
@@ -67,67 +75,84 @@ def find_runs(prefix: Path) -> dict[str, str]:
     return runs
 
 
-def check(runs: dict[str, str]) -> bool:
-    s = {cfg: P.summarize(run, cfg) for cfg, run in runs.items()}
+def pct(new: float, base: float) -> float:
+    return 100 * (new / base - 1)
+
+
+def check(reps: list[dict[str, str]]) -> bool:
+    s = [{cfg: P.summarize(run, cfg) for cfg, run in rep.items()} for rep in reps]
     ok = True
 
     def line(claim, what, value, report, holds=None):
         nonlocal ok
         mark = "" if holds is None else ("  ok" if holds else "  DOES NOT HOLD")
         ok &= holds is not False
-        print(f"{claim:3} {what:44} {value:>22}   report: {report}{mark}")
+        print(f"{claim:3} {what:46} {value:>24}   report: {report}{mark}")
 
-    print(f"runs: {', '.join(runs.values())}\n")
-    lru, ours = s["tier_lru"], s["tier_reuse"]
-    for name, x in (("LRU", lru), ("ours", ours)):
-        q = x["queue_mean"] / x["mean"]
-        line(
-            "C1",
-            f"share of resume TTFT queued, {name}",
-            f"{100 * q:.0f}%",
-            REPORT["queued"],
-            q >= 0.70,
-        )
-    base = P.by_session([(runs["tier_lru"], "tier_lru")])
-    other = P.by_session([(runs["tier_reuse"], "tier_reuse")])
-    est, lo, hi = P.paired_change(base, other)
+    for i, rep in enumerate(reps, 1):
+        print(f"repetition {i}: {', '.join(rep.values())}")
+    print()
+
+    queued = [
+        x[cfg]["queue_mean"] / x[cfg]["mean"]
+        for x in s
+        for cfg in ("tier_lru", "tier_reuse")
+    ]
     line(
         "C1",
-        "p90 resume TTFT, ours vs LRU (not checked)",
-        f"{est:+.0f}% [{lo:+.0f}, {hi:+.0f}]",
-        REPORT["p90"],
+        "share of resume TTFT queued, both policies",
+        f"{100 * min(queued):.0f}-{100 * max(queued):.0f}%",
+        REPORT["queued"],
+        min(queued) >= 0.70,
     )
 
-    d0, d1 = lru["disk_gb"], ours["disk_gb"]
+    disk = [pct(x["tier_reuse"]["disk_gb"], x["tier_lru"]["disk_gb"]) for x in s]
     line(
         "C2",
         "disk reads, ours vs LRU (slow disk)",
-        f"{d0:.0f} -> {d1:.0f} GB ({100 * (d1 / d0 - 1):+.0f}%)",
+        ", ".join(f"{d:+.0f}%" for d in disk),
         REPORT["disk"],
-        d1 < d0,
+        max(disk) < 0,
     )
     # Recomputation caused by eviction: computed prompt tokens minus the new
     # tokens every policy computes (the count with a disk, where nothing is lost).
-    new = lru["recompute_mtok"]
-    r0 = s["cpu_lru"]["recompute_mtok"] - new
-    r1 = s["cpu_reuse"]["recompute_mtok"] - new
+    recomp = []
+    for x in s:
+        new = x["tier_lru"]["recompute_mtok"]
+        recomp.append(
+            pct(
+                x["cpu_reuse"]["recompute_mtok"] - new,
+                x["cpu_lru"]["recompute_mtok"] - new,
+            )
+        )
     line(
         "C2",
         "recomputed tokens, ours vs LRU (no disk)",
-        f"{r0:.2f} -> {r1:.2f} M ({100 * (r1 / r0 - 1):+.0f}%)",
+        ", ".join(f"{r:+.0f}%" for r in recomp),
         REPORT["recompute"],
-        r1 < r0,
+        max(recomp) < 0,
     )
 
-    medians = [float(np.median(x["_tbt"])) for x in s.values()]
-    spread = max(medians) / min(medians) - 1
+    medians = [float(np.median(v["_tbt"])) for x in s for v in x.values()]
     line(
         "C3",
-        "median time between tokens, all four runs",
+        "median time between tokens, all runs",
         f"{min(medians):.1f}-{max(medians):.1f} ms",
         REPORT["tbt"],
-        spread < 0.05,
+        max(medians) / min(medians) - 1 < 0.05,
     )
+
+    def change(sets):
+        base = P.by_session([(r["tier_lru"], "tier_lru") for r in sets])
+        other = P.by_session([(r["tier_reuse"], "tier_reuse") for r in sets])
+        est, lo, hi = P.paired_change(base, other)
+        return f"{est:+.0f}% [{lo:+.0f}, {hi:+.0f}]"
+
+    for i, rep in enumerate(reps, 1):
+        what = "p90 resume TTFT, ours vs LRU" + (f", rep. {i}" if len(reps) > 1 else "")
+        line("H", what, change([rep]), REPORT["p90"])
+    if len(reps) > 1:
+        line("H", "p90 resume TTFT, ours vs LRU, pooled", change(reps), REPORT["p90"])
     print("\nall claims hold" if ok else "\nsome claims do not hold")
     return ok
 
@@ -138,13 +163,17 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("\n", 2)[2],
     )
-    ap.add_argument("prefix", nargs="?", help="results/live/claims_<stamp>")
-    ap.add_argument("--recorded", action="store_true", help="check the report's runs")
+    ap.add_argument("prefix", nargs="*", help="results/live/claims_<stamp>")
+    ap.add_argument(
+        "--recorded", action="store_true", help="include the report's own runs"
+    )
     args = ap.parse_args()
-    if args.recorded == bool(args.prefix):
-        ap.error("give either a run prefix or --recorded")
-    runs = RECORDED if args.recorded else find_runs(Path(args.prefix))
-    sys.exit(0 if check(runs) else 1)
+    if not args.recorded and not args.prefix:
+        ap.error("give one or more run prefixes, or --recorded")
+    reps = ([RECORDED] if args.recorded else []) + [
+        find_runs(Path(p)) for p in args.prefix
+    ]
+    sys.exit(0 if check(reps) else 1)
 
 
 if __name__ == "__main__":

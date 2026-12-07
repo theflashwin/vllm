@@ -74,8 +74,10 @@ bash repro/run_claims.sh                                   # submits the four jo
 .venv/bin/python repro/check_claims.py results/live/claims_<stamp>   # once they finish
 ```
 
-`repro/run_claims.sh --local` runs the four jobs one after another on a GPU
-machine without Slurm (about 14 hours). `check_claims.py` prints each claim
+`repro/run_claims.sh --repeats 3` submits three repetitions (twelve jobs),
+and `--local` runs the jobs one after another on a GPU machine without Slurm
+(about 14 hours per repetition). Given several repetitions, `check_claims.py`
+requires C1 to C3 to hold in each and also pools the p90 change over them. `check_claims.py` prints each claim
 next to the report's value and whether it holds, and exits with status 1 if
 one does not. To see the expected output without a GPU, check the report's
 own runs:
