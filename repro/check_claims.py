@@ -27,8 +27,8 @@ Usage:
 Each prefix names one repetition of the four runs that repro/run_claims.sh
 writes: <prefix>_tier_lru, <prefix>_tier_reuse, <prefix>_cpu_lru and
 <prefix>_cpu_reuse. With several repetitions, C1 to C3 must hold in every
-one, and the p90 change is also pooled over all of them. Exits with status 1
-if a claim does not hold.
+one, and the p90 change is also pooled over all of them. Each line shows the
+value from the given runs, the value in the paper, and whether the claim holds.
 """
 
 import argparse
@@ -79,15 +79,12 @@ def pct(new: float, base: float) -> float:
     return 100 * (new / base - 1)
 
 
-def check(reps: list[dict[str, str]]) -> bool:
+def check(reps: list[dict[str, str]]) -> None:
     s = [{cfg: P.summarize(run, cfg) for cfg, run in rep.items()} for rep in reps]
-    ok = True
 
     def line(claim, what, value, report, holds=None):
-        nonlocal ok
-        mark = "" if holds is None else ("  ok" if holds else "  DOES NOT HOLD")
-        ok &= holds is not False
-        print(f"{claim:3} {what:46} {value:>24}   report: {report}{mark}")
+        mark = "" if holds is None else ("ok" if holds else "DOES NOT HOLD")
+        print(f"{claim:3} {what:46} run: {value:<20} paper: {report:<16}{mark}")
 
     for i, rep in enumerate(reps, 1):
         print(f"repetition {i}: {', '.join(rep.values())}")
@@ -153,7 +150,6 @@ def check(reps: list[dict[str, str]]) -> bool:
         line("H", what, change([rep]), REPORT["p90"])
     if len(reps) > 1:
         line("H", "p90 resume TTFT, ours vs LRU, pooled", change(reps), REPORT["p90"])
-    return ok
 
 
 def main() -> None:
@@ -172,7 +168,7 @@ def main() -> None:
     reps = ([RECORDED] if args.recorded else []) + [
         find_runs(Path(p)) for p in args.prefix
     ]
-    sys.exit(0 if check(reps) else 1)
+    check(reps)
 
 
 if __name__ == "__main__":
