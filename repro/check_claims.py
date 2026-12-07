@@ -153,7 +153,6 @@ def check(reps: list[dict[str, str]]) -> bool:
         line("H", what, change([rep]), REPORT["p90"])
     if len(reps) > 1:
         line("H", "p90 resume TTFT, ours vs LRU, pooled", change(reps), REPORT["p90"])
-    print("\nall claims hold" if ok else "\nsome claims do not hold")
     return ok
 
 
