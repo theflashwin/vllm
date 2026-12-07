@@ -53,9 +53,45 @@ run a single one, use `scripts/run_baselines.sh` on any GPU machine or
 `scripts/pace_live.sbatch` on Slurm. The header of each explains its
 variables.
 
+## Reproducing the main claims
+
+The report's hypothesis is that evicting the sessions predicted to return
+last cuts p90 resume TTFT by at least 10%. Its main claims, and the experiment
+that checks each:
+
+| Claim | In the report | Checked by |
+|---|---|---|
+| C1. Resume TTFT is dominated by waiting in vLLM's queue (80-90%), mostly for GPU memory, which a CPU-tier policy cannot shorten | Resume TTFT table (`tab:ttft`), TTFT breakdown (`fig:breakdown`) | Share of resume TTFT queued is at least 70% under both policies |
+| C2. Our policy reduces disk reads (-30%) and recomputation (-32%) against LRU | Disk reads and recomputation (`tab:work`), savings figure (`fig:savings`) | Both are lower under our policy |
+| C3. Our policy does not change decode speed | Time between tokens (`fig:tbt`) | Median time between tokens differs by less than 5% |
+
+One experiment covers all three: live70 with a 12.6 GB CPU tier, LRU against
+our policy, with a slow disk tier and without one. Four live jobs of about
+3.5 hours each, run in parallel on Slurm (about 4 hours of wall time):
+
+```bash
+bash repro/run_claims.sh                                   # submits the four jobs
+.venv/bin/python repro/check_claims.py results/live/claims_<stamp>   # once they finish
+```
+
+`repro/run_claims.sh --local` runs the four jobs one after another on a GPU
+machine without Slurm (about 14 hours). `check_claims.py` prints each claim
+next to the report's value and whether it holds, and exits with status 1 if
+one does not. To see the expected output without a GPU, check the report's
+own runs:
+
+```bash
+.venv/bin/python repro/check_claims.py --recorded
+```
+
+Single runs vary, especially in the tail: the p90 change is printed for
+reference but not checked. The full set of runs behind every table is
+`examples/06_paper_runs.sh` (about 115 GPU-hours).
+
 ## The report's results
 
-`examples/02_reproduce_results.sh` regenerates these from `results/live/`:
+Every table and figure in the report comes from the recorded runs in
+`results/live/`, and `examples/02_reproduce_results.sh` regenerates them:
 
 | In the report | File |
 |---|---|
@@ -84,6 +120,7 @@ metric for each run.
 | `kvplace/sim.py` | A simulator of the GPU, CPU and disk tiers, used to choose live settings |
 | `kvplace/demo.py` | Plays back a run recorded with `DEMO=1` |
 | `scripts/` | Start vLLM with a configuration and run the replay, directly or on Slurm |
+| `repro/` | Run the experiment behind the main claims, and check them |
 | `analysis/` | Turn the recorded runs into the report's tables and figures |
 | `traces/` | The replayed traces ([details](traces/README.md)) |
 | `results/live/` | Every live run in the report ([details](results/README.md)) |
