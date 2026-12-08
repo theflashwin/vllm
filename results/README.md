@@ -19,6 +19,8 @@ Details for anyone reading the raw runs (not needed to reproduce the results):
 - In the 21 GB slow-disk setting, `7131811`, `7131812` and `7131813` share one
   device for disk reads and writes (`disk_shared` in `args.json`) and the
   others do not. The report pools them.
+- `7585195` and `7585196` repeat LRU and our policy at 12.6 GB with the slow
+  disk. The report pools them with `7124913` and `7131805`.
 - The runs numbered `7124*` ran at an earlier commit than the `7131*` runs.
   The changes in between added the shared-disk option and the `tool-nfhc`
   predictor, and do not affect LRU.
@@ -44,4 +46,4 @@ Details for anyone reading the raw runs (not needed to reproduce the results):
   | `da48000f58` | `dc34d00` Emulate a slow disk tier with DISK_GB_S | `live70_ts0.35_7124*`, `live35_7096*` |
   | `4bb948fc4b` | `9ad8873` Turn off the FlashInfer sampler on PACE | `live35_697*` |
   | `41c463703d` | `aabcfa5` Flag compaction ends final in tool-nfhc | `live70_ts0.35_7131*`, `tl70_longctx_*` |
-  | `c24f1ccc9a` | `56e26c0` Recorded PACE demo of hints and evictions | `demo12` |
+  | `c24f1ccc9a` | `56e26c0` Recorded PACE demo of hints and evictions | `demo12`, `live70_ts0.35_7585195`, `live70_ts0.35_7585196` |

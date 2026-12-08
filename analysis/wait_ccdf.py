@@ -37,7 +37,7 @@ def main(path: str) -> None:
 
     w = np.sort(waits[waits > 0])
     ccdf = 1 - np.arange(len(w)) / len(w)
-    fig, ax = plt.subplots(figsize=(3.3, 2.0))
+    fig, ax = plt.subplots(figsize=(3.3, 2.4))
     ax.loglog(w, ccdf, color="#1f77b4", lw=1.2)
     for q, v in ((90, p90), (99, p99)):
         ax.axvline(v, ls=":", c="k", lw=0.6)

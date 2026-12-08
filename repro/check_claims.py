@@ -34,15 +34,22 @@ sys.path.insert(0, str(ROOT / "analysis"))
 import paper_tables as P  # noqa: E402
 
 CONFIGS = ("tier_lru", "tier_reuse", "cpu_lru", "cpu_reuse")
-# The report's runs of the same four configurations (live70, 12.6 GB CPU tier).
-RECORDED = {
-    "tier_lru": "live70_ts0.35_7124913",
-    "tier_reuse": "live70_ts0.35_7131805",
-    "cpu_lru": "live70_ts0.35_7131824",
-    "cpu_reuse": "live70_ts0.35_7131825",
-}
+# The report's runs of the same configurations (live70, 12.6 GB CPU tier): one
+# full repetition, and a second of the two runs with the slow disk.
+RECORDED = [
+    {
+        "tier_lru": "live70_ts0.35_7124913",
+        "tier_reuse": "live70_ts0.35_7131805",
+        "cpu_lru": "live70_ts0.35_7131824",
+        "cpu_reuse": "live70_ts0.35_7131825",
+    },
+    {
+        "tier_lru": "live70_ts0.35_7585195",
+        "tier_reuse": "live70_ts0.35_7585196",
+    },
+]
 REPORT = {
-    "p90": "-44% [-61, -28]",
+    "p90": "-38% [-52, -25]",
     "queued": "80-90%",
     "disk": "-30%",
     "recompute": "-32%",
@@ -75,7 +82,7 @@ def check(reps: list[dict[str, str]]) -> None:
     s = [{cfg: P.summarize(run, cfg) for cfg, run in rep.items()} for rep in reps]
 
     def line(label, what, value, paper):
-        print(f"{label:11} {what:42} run: {value:<22} paper: {paper}")
+        print(f"{label:11} {what:50} run: {value:<22} paper: {paper}")
 
     for i, rep in enumerate(reps, 1):
         print(f"repetition {i}: {', '.join(rep.values())}")
@@ -115,6 +122,7 @@ def check(reps: list[dict[str, str]]) -> None:
         REPORT["queued"],
     )
 
+    full = [x for x in s if "cpu_lru" in x]
     disk = [pct(x["tier_reuse"]["disk_gb"], x["tier_lru"]["disk_gb"]) for x in s]
     line(
         "Claim 2",
@@ -125,7 +133,7 @@ def check(reps: list[dict[str, str]]) -> None:
     # Recomputation caused by eviction: computed prompt tokens minus the new
     # tokens every policy computes (the count with a disk, where nothing is lost).
     recomp = []
-    for x in s:
+    for x in full:
         new = x["tier_lru"]["recompute_mtok"]
         recomp.append(
             pct(
@@ -162,7 +170,7 @@ def main() -> None:
     args = ap.parse_args()
     if not args.recorded and not args.prefix:
         ap.error("give one or more run prefixes, or --recorded")
-    reps = ([RECORDED] if args.recorded else []) + [
+    reps = (RECORDED if args.recorded else []) + [
         find_runs(Path(p)) for p in args.prefix
     ]
     check(reps)

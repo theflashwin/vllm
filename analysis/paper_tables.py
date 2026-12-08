@@ -31,6 +31,8 @@ L70 = [
     ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7124913", "tier_lru", "LRU"),
     ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7131805", "tier_reuse", "Ours"),
     ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7131806", "tier_reuse", "Oracle"),
+    ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7585195", "tier_lru", "LRU"),
+    ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7585196", "tier_reuse", "Ours"),
     ("21 GB, 0.25 GB/s disk", "live70_ts0.35_7124915", "tier_lru", "LRU"),
     ("21 GB, 0.25 GB/s disk", "live70_ts0.35_7131811", "tier_lru", "LRU"),
     ("21 GB, 0.25 GB/s disk", "live70_ts0.35_7131807", "tier_reuse", "Ours"),
@@ -142,6 +144,17 @@ def summarize(run: str, arm: str) -> dict:
         / max(1.0, metric(m, "vllm:generation_tokens_total")),
         "disk_gb": metric(m, "vllm:kv_offload_tiering_read_bytes_total", tier="1:fs")
         / 1e9,
+        "disk_write_gb": metric(
+            m, "vllm:kv_offload_tiering_write_bytes_total", tier="1:fs"
+        )
+        / 1e9,
+        "load_gb_s": metric(m, "vllm:kv_offload_load_bytes_total")
+        / 1e9
+        / max(1e-9, metric(m, "vllm:kv_offload_load_time_total")),
+        "external_share": metric(
+            m, "vllm:prompt_tokens_by_source_total", source="external_kv_transfer"
+        )
+        / max(1.0, metric(m, "vllm:prompt_tokens_total")),
         "disk_wait_s": metric(m, "vllm:kv_offload_lookup_async_delay_seconds_sum"),
         "cpu_hit": hits / queries if queries else float("nan"),
         "recompute_mtok": metric(
@@ -340,6 +353,13 @@ def main() -> None:
         for (run, arm), s in S.items()
     }
     (TABLES / "summary.json").write_text(json.dumps(dump, indent=1, default=str))
+    print("live70 runs: CPU->GPU load GB/s, prompt tokens from CPU/disk, disk writes")
+    for setting, run, arm, pol in L70:
+        x = S[(run, arm)]
+        print(
+            f"  {run} {setting}, {pol}: {x['load_gb_s']:.1f} GB/s, "
+            f"{100 * x['external_share']:.1f}%, {x['disk_write_gb']:.0f} GB"
+        )
     print(f"wrote {TABLES} and {FIGURES}")
 
 
