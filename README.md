@@ -72,7 +72,7 @@ recorded runs, and prints `OK` if they match the committed copies.
 | Report | Output file | Runs |
 |---|---|---|
 | Figure 1 | `paper/figures/wait_ccdf.pdf` | TraceLab dataset, see [traces/README.md](traces/README.md) |
-| Table 3 | `paper/tables/ttft.tex` | live70 and long contexts, all settings |
+| Table 3 | `paper/tables/ttft.tex` | live70 and long contexts, all settings, and live35 with the native disk |
 | Figure 3 | `paper/figures/ttft_percentiles.pdf` | live70, 12.6 GB, slow disk |
 | Figure 4 | `paper/figures/ttft_breakdown.pdf` | live70, slow disk |
 | Table 4, Figure 5 | `paper/tables/work.tex`, `paper/figures/savings.pdf` | live70 and long contexts |

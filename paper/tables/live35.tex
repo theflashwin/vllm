@@ -1,13 +1,13 @@
-\begin{tabular}{llrrrrrrr}
+\begin{tabular}{llrrrr}
 \toprule
-CPU tier & Disk & Runs & \multicolumn{2}{c}{p90 TTFT (s)} & \multicolumn{2}{c}{p99 TTFT (s)} & \multicolumn{2}{c}{p90 TBT (ms)} \\
- & & L/O & LRU & Ours & LRU & Ours & LRU & Ours \\
+CPU tier & Disk & \multicolumn{2}{c}{p90 TTFT (s)} & \multicolumn{2}{c}{p99 TTFT (s)} \\
+ & & LRU & Ours & LRU & Ours \\
 \midrule
-4.2 GB & native & 3/3 & 0.26 & 0.26 & 1.5 & 1.8 & 30.9 & 30.9 \\
-4.2 GB & 0.5 GB/s & 3/3 & 0.22 & 0.20 & 7.5 & 6.8 & 30.5 & 30.2 \\
-4.2 GB & 0.25 GB/s & 3/3 & 0.23 & 0.20 & 14.5 & 16.1 & 30.6 & 30.2 \\
-32 GB & native & 3/3 & 0.20 & 0.19 & 1.5 & 1.5 & 30.5 & 30.3 \\
-32 GB & 0.5 GB/s & 3/3 & 0.21 & 0.20 & 1.5 & 1.5 & 30.5 & 30.4 \\
-32 GB & 0.25 GB/s & 3/3 & 0.20 & 0.20 & 1.5 & 1.5 & 30.5 & 30.4 \\
+Small & native & 0.26 & 0.26 & 1.5 & 1.8 \\
+Small & 0.5 GB/s & 0.22 & 0.20 & 7.5 & 6.8 \\
+Small & 0.25 GB/s & 0.23 & 0.20 & 14.5 & 16.1 \\
+Large & native & 0.20 & 0.19 & 1.5 & 1.5 \\
+Large & 0.5 GB/s & 0.21 & 0.20 & 1.5 & 1.5 \\
+Large & 0.25 GB/s & 0.20 & 0.20 & 1.5 & 1.5 \\
 \bottomrule
 \end{tabular}

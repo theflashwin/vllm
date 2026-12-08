@@ -110,11 +110,7 @@ def check(reps: list[dict[str, str]]) -> None:
             REPORT["p90"],
         )
 
-    queued = [
-        x[cfg]["queue_mean"] / x[cfg]["mean"]
-        for x in s
-        for cfg in ("tier_lru", "tier_reuse")
-    ]
+    queued = [v["queue_mean"] / v["mean"] for x in s for v in x.values()]
     line(
         "Claim 1",
         "share of resume TTFT queued",

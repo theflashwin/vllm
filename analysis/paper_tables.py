@@ -45,9 +45,9 @@ L70 = [
     ("21 GB, no disk", "live70_ts0.35_7131827", "cpu_lru", "LRU"),
     ("21 GB, no disk", "live70_ts0.35_7131828", "cpu_reuse", "Ours"),
     ("21 GB, no disk", "live70_ts0.35_7131829", "cpu_reuse", "Oracle"),
-    ("Long contexts, 21 GB", "tl70_longctx_7131821", "tier_lru", "LRU"),
-    ("Long contexts, 21 GB", "tl70_longctx_7131822", "tier_reuse", "Ours"),
-    ("Long contexts, 21 GB", "tl70_longctx_7131823", "tier_reuse", "Oracle"),
+    ("Long contexts, 21 GB, native disk", "tl70_longctx_7131821", "tier_lru", "LRU"),
+    ("Long contexts, 21 GB, native disk", "tl70_longctx_7131822", "tier_reuse", "Ours"),
+    ("Long contexts, 21 GB, native disk", "tl70_longctx_7131823", "tier_reuse", "Oracle"),
 ]
 # LRU at a 4.2 GB CPU tier with the native disk, at two loads (time scale 1.0
 # and 2.0): the check that chose time scale 2.0 for live70.
@@ -57,6 +57,22 @@ LOAD_CHECK = [
 ]
 # The earlier tool-nfh2 predictor on the 12.6 GB setting.
 NFH2 = ("12.6 GB, 0.25 GB/s disk", "live70_ts0.35_7124914", "tier_reuse", "Ours (nfh2)")
+# Table 3's 35-session rows: LRU and ours with the node's own disk, three runs
+# each.
+L35_NATIVE = [
+    ("35 sessions, 4.2 GB, native disk", "live35_6971095", "tier_lru", "LRU"),
+    ("35 sessions, 4.2 GB, native disk", "live35_6977830", "tier_lru", "LRU"),
+    ("35 sessions, 4.2 GB, native disk", "live35_6977832", "tier_lru", "LRU"),
+    ("35 sessions, 4.2 GB, native disk", "live35_6971095", "tier_reuse", "Ours"),
+    ("35 sessions, 4.2 GB, native disk", "live35_6977831", "tier_reuse", "Ours"),
+    ("35 sessions, 4.2 GB, native disk", "live35_6977833", "tier_reuse", "Ours"),
+    ("35 sessions, 32 GB, native disk", "live35_7096516", "tier_lru", "LRU"),
+    ("35 sessions, 32 GB, native disk", "live35_7096526", "tier_lru", "LRU"),
+    ("35 sessions, 32 GB, native disk", "live35_7096536", "tier_lru", "LRU"),
+    ("35 sessions, 32 GB, native disk", "live35_7096517", "tier_reuse", "Ours"),
+    ("35 sessions, 32 GB, native disk", "live35_7096527", "tier_reuse", "Ours"),
+    ("35 sessions, 32 GB, native disk", "live35_7096537", "tier_reuse", "Ours"),
+]
 # live35 sensitivity sweep: three repeats per (CPU tier, disk) and policy.
 L35_RUNS = [f"live35_{j}" for j in range(7096516, 7096546)] + [
     "live35_6971095",
@@ -208,13 +224,15 @@ SETTINGS = [
     "21 GB, 0.25 GB/s disk",
     "12.6 GB, no disk",
     "21 GB, no disk",
-    "Long contexts, 21 GB",
+    "Long contexts, 21 GB, native disk",
 ]
 POLICIES = ("LRU", "Ours", "Oracle")
 
 
 def arms(setting: str, pol: str) -> list[tuple[str, str]]:
-    return [(r, a) for lbl, r, a, p in L70 if lbl == setting and p == pol]
+    return [
+        (r, a) for lbl, r, a, p in [*L70, *L35_NATIVE] if lbl == setting and p == pol
+    ]
 
 
 def by_session(runs: list[tuple[str, str]]) -> dict[str, np.ndarray]:
@@ -268,17 +286,18 @@ def two_line(setting: str) -> tuple[str, str]:
 def main() -> None:
     TABLES.mkdir(parents=True, exist_ok=True)
     FIGURES.mkdir(parents=True, exist_ok=True)
-    for _, run, arm, _ in [*L70, *LOAD_CHECK, NFH2]:
+    for _, run, arm, _ in [*L70, *L35_NATIVE, *LOAD_CHECK, NFH2]:
         S[(run, arm)] = summarize(run, arm)
 
     # Resume TTFT: p50, pooled p90, paired change in p90, share of TTFT queued.
     rows = []
-    for setting in SETTINGS:
+    for setting in [*SETTINGS, *dict.fromkeys(e[0] for e in L35_NATIVE)]:
         if rows:
             rows.append("\\midrule")
         base = by_session(arms(setting, "LRU"))
         labels = [*two_line(setting), ""]
-        for label, pol in zip(labels, POLICIES):
+        pols = [p for p in POLICIES if arms(setting, p)]
+        for label, pol in zip(labels, pols):
             sess = by_session(arms(setting, pol))
             ttft = np.concatenate(list(sess.values()))
             queued = avg(setting, pol, lambda s: s["queue_mean"] / s["mean"])
@@ -287,6 +306,8 @@ def main() -> None:
             else:
                 est, lo, hi = paired_change(base, sess)
                 change = f"{signed(est)}\\% \\ci{{{signed(lo)}}}{{{signed(hi)}}}"
+                if lo <= 0 <= hi:
+                    change = f"\\textcolor{{gray}}{{{change}}}"
             rows.append(
                 f"{label} & {pol} & {np.quantile(ttft, 0.5):.2f} & "
                 f"{np.quantile(ttft, 0.9):.2f} & {change} & {100 * queued:.0f}\\% \\\\"
@@ -393,22 +414,21 @@ def live35_table() -> None:
         def med(arm, f):
             return float(np.median([f(s) for s in c[arm]]))
 
+        size = "Small" if gb < 10 else "Large"
         rows.append(
-            f"{gb:g} GB & {disk_s} & {len(c['tier_lru'])}/{len(c['tier_reuse'])} & "
+            f"{size} & {disk_s} & "
             f"{med('tier_lru', lambda s: s['p90'][0]):.2f} & "
             f"{med('tier_reuse', lambda s: s['p90'][0]):.2f} & "
             f"{med('tier_lru', lambda s: s['p99'][0]):.1f} & "
-            f"{med('tier_reuse', lambda s: s['p99'][0]):.1f} & "
-            f"{med('tier_lru', lambda s: s['tbt_p90'][0]):.1f} & "
-            f"{med('tier_reuse', lambda s: s['tbt_p90'][0]):.1f} \\\\"
+            f"{med('tier_reuse', lambda s: s['p99'][0]):.1f} \\\\"
         )
     table(
         "live35.tex",
-        "CPU tier & Disk & Runs & \\multicolumn{2}{c}{p90 TTFT (s)} & "
-        "\\multicolumn{2}{c}{p99 TTFT (s)} & \\multicolumn{2}{c}{p90 TBT (ms)} \\\\\n"
-        " & & L/O & LRU & Ours & LRU & Ours & LRU & Ours",
+        "CPU tier & Disk & \\multicolumn{2}{c}{p90 TTFT (s)} & "
+        "\\multicolumn{2}{c}{p99 TTFT (s)} \\\\\n"
+        " & & LRU & Ours & LRU & Ours",
         rows,
-        "llrrrrrrr",
+        "llrrrr",
     )
 
 
@@ -526,7 +546,7 @@ def figures() -> None:
             [
                 "12.6 GB, 0.25 GB/s disk",
                 "21 GB, 0.25 GB/s disk",
-                "Long contexts, 21 GB",
+                "Long contexts, 21 GB, native disk",
             ],
             lambda s: s["disk_gb"],
         ),

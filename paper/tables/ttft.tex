@@ -11,15 +11,21 @@ Setting & Policy & p50 (s) & p90 (s) & p90 vs.\ LRU [95\% CI] & Queued \\
  & Oracle & 0.16 & 3.34 & $-$20\% \ci{$-$44}{$-$4} & 86\% \\
 \midrule
 12.6 GB, & LRU & 0.15 & 4.53 & -- & 80\% \\
-no disk & Ours & 0.15 & 4.05 & $-$10\% \ci{$-$28}{+20} & 80\% \\
- & Oracle & 0.15 & 3.68 & $-$19\% \ci{$-$39}{+10} & 79\% \\
+no disk & Ours & 0.15 & 4.05 & \textcolor{gray}{$-$10\% \ci{$-$28}{+20}} & 80\% \\
+ & Oracle & 0.15 & 3.68 & \textcolor{gray}{$-$19\% \ci{$-$39}{+10}} & 79\% \\
 \midrule
 21 GB, & LRU & 0.15 & 3.64 & -- & 81\% \\
-no disk & Ours & 0.15 & 3.65 & 0\% \ci{$-$16}{+25} & 80\% \\
- & Oracle & 0.15 & 3.27 & $-$10\% \ci{$-$29}{+12} & 82\% \\
+no disk & Ours & 0.15 & 3.65 & \textcolor{gray}{0\% \ci{$-$16}{+25}} & 80\% \\
+ & Oracle & 0.15 & 3.27 & \textcolor{gray}{$-$10\% \ci{$-$29}{+12}} & 82\% \\
 \midrule
 Long contexts, & LRU & 0.19 & 5.22 & -- & 90\% \\
-21 GB & Ours & 0.20 & 4.60 & $-$12\% \ci{$-$28}{+3} & 88\% \\
- & Oracle & 0.19 & 4.94 & $-$5\% \ci{$-$19}{+11} & 89\% \\
+21 GB, native disk & Ours & 0.20 & 4.60 & \textcolor{gray}{$-$12\% \ci{$-$28}{+3}} & 88\% \\
+ & Oracle & 0.19 & 4.94 & \textcolor{gray}{$-$5\% \ci{$-$19}{+11}} & 89\% \\
+\midrule
+35 sessions, & LRU & 0.11 & 0.27 & -- & 45\% \\
+4.2 GB, native disk & Ours & 0.12 & 0.27 & \textcolor{gray}{+1\% \ci{$-$11}{+12}} & 44\% \\
+\midrule
+35 sessions, & LRU & 0.11 & 0.20 & -- & 39\% \\
+32 GB, native disk & Ours & 0.11 & 0.19 & \textcolor{gray}{$-$3\% \ci{$-$8}{+2}} & 39\% \\
 \bottomrule
 \end{tabular}
