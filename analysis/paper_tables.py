@@ -374,12 +374,14 @@ def main() -> None:
         for (run, arm), s in S.items()
     }
     (TABLES / "summary.json").write_text(json.dumps(dump, indent=1, default=str))
-    print("live70 runs: CPU->GPU load GB/s, prompt tokens from CPU/disk, disk writes")
+    print("live70 runs: CPU->GPU load GB/s, prompt tokens from GPU cache and from "
+        "CPU/disk, disk writes")
     for setting, run, arm, pol in L70:
         x = S[(run, arm)]
         print(
             f"  {run} {setting}, {pol}: {x['load_gb_s']:.1f} GB/s, "
-            f"{100 * x['external_share']:.1f}%, {x['disk_write_gb']:.0f} GB"
+            f"{100 * x['gpu_hit']:.1f}%, {100 * x['external_share']:.1f}%, "
+            f"{x['disk_write_gb']:.0f} GB"
         )
     print(f"wrote {TABLES} and {FIGURES}")
 
