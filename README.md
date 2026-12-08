@@ -1,7 +1,6 @@
 # ReturnAware: agent-aware KV cache eviction for vLLM
 
-Artifact for the CS 6222 (Fall 2026) report *When Does Agent-Aware KV Cache
-Eviction Help? A Live Study at vLLM's CPU/Disk Boundary* (Group 11: Datta
+ *When Does Agent-Aware KV Cache Eviction Help? A Live Study at vLLM's CPU/Disk Boundary* (Group 11: Datta
 Kansal, Jason Mo).
 
 Coding agents pause between model calls to run tools, and while they pause,
@@ -17,15 +16,11 @@ Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and bash.
 
 ```bash
 uv venv --python 3.12 && uv pip install -r requirements.txt
-bash examples/01_tests.sh              # unit tests (55 pass, a few seconds)
-bash examples/02_reproduce_results.sh  # every table and figure from the recorded runs (15 s)
-bash examples/03_demo_playback.sh      # replay of a recorded live run (20 s)
-bash examples/04_simulator.sh          # LRU against ReturnAware in the simulator (10 s)
+bash examples/01_tests.sh              # unit tests
+bash examples/02_reproduce_results.sh  # every table and figure from the recorded runs 
+bash examples/03_demo_playback.sh      # replay of a recorded live run 
+bash examples/04_simulator.sh          # LRU against ReturnAware in the simulator 
 ```
-
-Each script explains its output at the top. Without a GPU, the policy runs in
-the simulator and in the recorded runs, but not live. Its own tests need
-vLLM, which installs only on Linux.
 
 ## Live runs (GPU)
 
@@ -35,14 +30,13 @@ with up to 300 GB free per job. The software is vLLM 0.31.0 from PyPI with
 `meta-llama/Llama-3.1-8B-Instruct`, whose weights are gated on Hugging Face.
 
 ```bash
-uv pip install -r requirements-gpu.txt   # adds vLLM 0.31.0 to the .venv above
+uv pip install -r requirements-gpu.txt  
 .venv/bin/hf auth login
-bash examples/05_live_demo.sh            # a short live run, then its playback (20 min)
+bash examples/05_live_demo.sh            
 ```
 
 `scripts/run_baselines.sh` runs one experiment on any GPU machine and
-`scripts/pace_live.sbatch` submits one on Slurm. The header of each lists its
-settings.
+`scripts/pace_live.sbatch` submits one on Slurm. 
 
 ## Reproducing the main claims
 
@@ -59,7 +53,7 @@ One experiment covers all three claims and the hypothesis: live70 with a
 0.25 GB/s and without a disk. It is four Slurm jobs of about 3.5 hours each, run in parallel:
 
 ```bash
-bash repro/run_claims.sh                     # add --repeats N for N repetitions
+bash repro/run_claims.sh                    
 .venv/bin/python repro/check_claims.py results/live/claims_<stamp>   # once all jobs finish
 ```
 
@@ -86,13 +80,8 @@ recorded runs, and prints `OK` if they match the committed copies.
 | Figure 6 | `paper/figures/tbt_cdf.pdf` | live70, all settings |
 | Table 6 | `paper/tables/live35.tex` | live35 |
 
-`repro/run_claims.sh` reruns the LRU and ReturnAware runs at 12.6 GB, which
-carry the claims in Tables 3-5 and Figures 3-6. `examples/06_paper_runs.sh`
-reruns every run behind every table and figure, oracle included.
-Figure 2 and Tables 1 and 2 contain no measurements. The tables are LaTeX
-fragments that use the report's `\ci{lo}{hi}` macro for intervals.
 
-## What is where
+## File Structure
 
 | Path | Contents |
 |---|---|
@@ -106,18 +95,3 @@ fragments that use the report's `\ci{lo}{hi}` macro for intervals.
 | `traces/`, `results/live/` | Replayed traces and every recorded run ([traces](traces/README.md), [runs](results/README.md)) |
 | `costs/` | The simulator's cost model, measured for Qwen2.5-7B on an A100 |
 
-Live configurations name the policy `tier_reuse` (with a disk tier) and
-`cpu_reuse` (without one). The simulator calls it `reuse_evict`. **Oracle**
-is the policy given true return times. Our predictor is `tool-nfhc`, the
-median recent duration of the tool the agent just called. `tool-nfh2`, used
-in the live35 runs, differs only at context compactions. Time scale
-multiplies a trace's arrival times and waits, so 2.0 halves the load.
-
-Directions we explored and dropped are on the `exploration/*` branches, and
-the project before this cleanup is on `archive/pre-cleanup`. The options used
-to build the live35 and live70 traces were not recorded, so the committed
-traces are the reference.
-
-## License
-
-Apache License 2.0. See `LICENSE`.
